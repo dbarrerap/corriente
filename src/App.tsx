@@ -1,0 +1,841 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { Engine } from './sim/engine'
+import {
+  CHALLENGES,
+  freshRuntime,
+  type ChallengeRuntime,
+  type ChallengeTool,
+} from './game/challenges'
+import {
+  beginAttempt,
+  componentPlaced,
+  endAttempt,
+  firstLampAlreadySeen,
+  firstLampLit,
+  getStudy,
+  hintOpened,
+  initStudy,
+  pageHidden,
+  prestigeDone,
+  productionStarted,
+  resetStudy,
+  studyContext,
+  submitSurvey,
+  upgradeBought,
+  workshopEntered,
+  workshopLeft,
+} from './game/telemetry'
+import {
+  clearProgress,
+  emptyProgress,
+  loadProgress,
+  recordCompletion,
+  saveProgress,
+  touchIndex,
+  type Progress,
+} from './game/progress'
+import {
+  accrue,
+  buyUpgrade,
+  challengeReward,
+  claimReward,
+  createWorkshop,
+  nextUpgradeCost,
+  patentAvailable,
+  patentsEarned,
+  prestige,
+  productionRateFor,
+  sanitizeBoard,
+  upgradeDef,
+  upgradeLevel,
+  type UpgradeId,
+  type WorkshopMode,
+  type WorkshopState,
+} from './game/workshop'
+import { clearWorkshop, loadWorkshop, saveWorkshop } from './game/workshopStorage'
+import { summarize, type StudyRecord } from './game/study'
+import type { Cell, Rot } from './sim/types'
+import BoardCanvas from './ui/BoardCanvas'
+import Palette, { type Tool } from './ui/Palette'
+import Inspector from './ui/Inspector'
+import ChallengePanel from './ui/ChallengePanel'
+import WorkshopPanel from './ui/WorkshopPanel'
+import PrestigeModal from './ui/PrestigeModal'
+import DataPanel from './ui/DataPanel'
+
+const DT = 1 / 120
+const TITLES = Object.fromEntries(CHALLENGES.map((challenge) => [challenge.id, challenge.title]))
+
+const WORKSHOP_BASE: ChallengeTool[] = ['wire', 'battery', 'lamp', 'resistor']
+
+/** El taller empieza con el kit del reto 1 y crece con las lecciones. */
+function workshopTools(unlocked: number): ChallengeTool[] {
+  const tools = [...WORKSHOP_BASE]
+  if (unlocked >= 3) tools.push('switch')
+  if (unlocked >= 5) tools.push('probe')
+  return tools
+}
+
+interface Boot {
+  index: number
+  unlocked: number
+  progress: Progress | null
+  workshop: WorkshopState
+  mode: WorkshopMode
+}
+
+/**
+ * Punto de entrada: retoma el progreso y el taller guardados. `?reto=N` y
+ * `?taller=1` siguen disponibles en desarrollo para QA.
+ */
+function loadBoot(): Boot {
+  const progress = loadProgress()
+  let unlocked = Math.max(
+    0,
+    Math.min(CHALLENGES.length - 1, progress?.unlocked ?? 0),
+  )
+  const lastIndex = Math.max(0, Math.min(CHALLENGES.length - 1, progress?.lastIndex ?? 0))
+  let workshop = loadWorkshop() ?? createWorkshop()
+  let mode: WorkshopMode = workshop.mode
+
+  if (import.meta.env.DEV) {
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('reto')
+    if (raw) {
+      const value = Number(raw)
+      if (Number.isFinite(value)) {
+        const index = Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(value) - 1))
+        return { index, unlocked: Math.max(unlocked, index), progress, workshop, mode: 'challenges' }
+      }
+    }
+    const seed = Number(params.get('chispas') ?? '0')
+    if (params.get('taller') === '1' || seed > 0) {
+      unlocked = Math.max(unlocked, 1)
+      mode = 'workshop'
+    }
+    if (Number.isFinite(seed) && seed > 0) {
+      workshop = {
+        ...workshop,
+        chispas: seed,
+        runEarned: Math.max(workshop.runEarned, seed),
+      }
+    }
+  }
+
+  if (unlocked < 1) mode = 'challenges'
+  return {
+    index: Math.min(lastIndex, unlocked),
+    unlocked,
+    progress,
+    workshop,
+    mode,
+  }
+}
+
+const HOTKEYS: Record<string, Tool> = {
+  '1': 'select',
+  '2': 'wire',
+  '3': 'battery',
+  '4': 'lamp',
+  '5': 'resistor',
+  '6': 'switch',
+  '7': 'probe',
+  '0': 'erase',
+}
+
+export default function App() {
+  const [boot] = useState(loadBoot)
+  const [initialStudy] = useState<StudyRecord>(() => initStudy())
+  const [engine] = useState(() => {
+    const e = new Engine()
+    if (boot.mode === 'workshop') e.setBoard(sanitizeBoard(boot.workshop.board))
+    else e.load(CHALLENGES[boot.index].start ?? [])
+    return e
+  })
+
+  const [challengeIndex, setChallengeIndex] = useState(boot.index)
+  const [unlocked, setUnlocked] = useState(boot.unlocked)
+  const [mode, setMode] = useState<WorkshopMode>(boot.mode)
+  const [workshop, setWorkshop] = useState<WorkshopState>(boot.workshop)
+  const [success, setSuccess] = useState(false)
+  const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(null)
+  const [lastReward, setLastReward] = useState<number | null>(null)
+  const [tool, setTool] = useState<Tool>(boot.mode === 'workshop' ? 'select' : boot.index === 0 ? 'battery' : 'select')
+  const [rot, setRot] = useState<Rot>(0)
+  const [selected, setSelected] = useState<{ x: number; y: number } | null>(null)
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [dataOpen, setDataOpen] = useState(false)
+  const [prestigeOpen, setPrestigeOpen] = useState(false)
+  const [, force] = useReducer((n: number) => n + 1, 0)
+
+  const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
+  const initialAttemptRef = useRef(false)
+  const firstLampSeenRef = useRef(firstLampAlreadySeen())
+  const modeRef = useRef<WorkshopMode>(boot.mode)
+  const workshopRef = useRef<WorkshopState>(boot.workshop)
+  const productionSeenRef = useRef(false)
+  const saveDirtyRef = useRef(false)
+  const lastSaveRef = useRef(0)
+
+  const workshopUnlocked = unlocked >= 1
+  const activeTools: ChallengeTool[] =
+    mode === 'workshop' ? workshopTools(unlocked) : CHALLENGES[challengeIndex].tools
+
+  const noticeTimer = useRef<number | null>(null)
+  const flash = useCallback((text: string) => {
+    setNotice(text)
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2400)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    },
+    [],
+  )
+
+  /** Guarda el taller completo, con el tablero que hay ahora mismo en el motor. */  const commitWorkshop = useCallback(
+    (next: WorkshopState) => {
+      workshopRef.current = next
+      setWorkshop(next)
+      saveWorkshop(next)
+      saveDirtyRef.current = false
+      lastSaveRef.current = performance.now()
+    },
+    [],
+  )
+
+  const persistWorkshop = useCallback(() => {
+    const next = {
+      ...workshopRef.current,
+      board: sanitizeBoard(engine.board),
+    }
+    workshopRef.current = next
+    saveWorkshop(next)
+    saveDirtyRef.current = false
+    lastSaveRef.current = performance.now()
+  }, [engine])
+
+  const runtimeRef = useRef<ChallengeRuntime>(freshRuntime())
+  const attemptRef = useRef({ id: '', start: performance.now(), burns: 0 })
+  const progressRef = useRef(0)
+  const okRef = useRef(false)
+  const wonRef = useRef(false)
+  const indexRef = useRef(0)
+  const challengeRef = useRef(CHALLENGES[0])
+  challengeRef.current = CHALLENGES[challengeIndex]
+  indexRef.current = challengeIndex
+
+  const cellOf = (x: number, y: number): Cell | null => engine.board.cells[y * engine.board.w + x]
+
+  const startAttemptFor = useCallback(
+    (challengeId: string, index: number) => {
+      attemptRef.current = {
+        id: beginAttempt(challengeId, index),
+        start: performance.now(),
+        burns: engine.burnCount,
+      }
+    },
+    [engine],
+  )
+
+  const finishAttemptNow = useCallback(
+    (outcome: 'completed' | 'switched' | 'restarted' | 'left') => {
+      const attempt = attemptRef.current
+      if (!attempt.id) return
+      endAttempt(
+        attempt.id,
+        outcome,
+        (performance.now() - attempt.start) / 1000,
+        engine.burnCount - attempt.burns,
+      )
+      attemptRef.current = { id: '', start: performance.now(), burns: engine.burnCount }
+    },
+    [engine],
+  )
+
+  // El primer intento se abre una sola vez, aunque StrictMode monte dos veces.
+  useEffect(() => {
+    if (initialAttemptRef.current) return
+    if (boot.mode !== 'challenges') return
+    initialAttemptRef.current = true
+    startAttemptFor(CHALLENGES[boot.index].id, boot.index)
+  }, [boot.index, boot.mode, startAttemptFor])
+
+  // Consolida el modo de arranque (incluidos los atajos de QA) en el taller.
+  useEffect(() => {
+    const next = { ...workshopRef.current, mode: modeRef.current }
+    workshopRef.current = next
+    saveWorkshop(next)
+  }, [])
+
+  const goTo = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(CHALLENGES.length - 1, next))
+      finishAttemptNow(clamped === indexRef.current ? 'restarted' : 'switched')
+      indexRef.current = clamped
+      setChallengeIndex(clamped)
+      setSelected(null)
+      setTool(clamped === 0 ? 'battery' : 'select')
+      setRot(0)
+      setHover(null)
+      setNotice(null)
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+      runtimeRef.current = freshRuntime()
+      attemptRef.current = { id: '', start: performance.now(), burns: engine.burnCount }
+      progressRef.current = 0
+      okRef.current = false
+      wonRef.current = false
+      setSuccess(false)
+      setRunStats(null)
+      setLastReward(null)
+      engine.load(CHALLENGES[clamped].start ?? [])
+      progressStoreRef.current = touchIndex(progressStoreRef.current, clamped)
+      saveProgress(progressStoreRef.current)
+      startAttemptFor(CHALLENGES[clamped].id, clamped)
+      force()
+    },
+    [engine, finishAttemptNow, startAttemptFor],
+  )
+
+  const enterWorkshop = useCallback(() => {
+    if (modeRef.current === 'workshop' || !workshopUnlocked) return
+    finishAttemptNow('left')
+    const next: WorkshopState = { ...workshopRef.current, mode: 'workshop' }
+    workshopRef.current = next
+    saveWorkshop(next)
+    modeRef.current = 'workshop'
+    setMode('workshop')
+    engine.setBoard(sanitizeBoard(next.board))
+    setSelected(null)
+    setHover(null)
+    setRot(0)
+    setTool('select')
+    setNotice(null)
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    saveDirtyRef.current = false
+    lastSaveRef.current = performance.now()
+    workshopEntered()
+    force()
+  }, [engine, finishAttemptNow, workshopUnlocked])
+
+  const openChallenges = useCallback(() => {
+    if (modeRef.current === 'challenges') return
+    const next: WorkshopState = {
+      ...workshopRef.current,
+      board: sanitizeBoard(engine.board),
+      mode: 'challenges',
+    }
+    workshopRef.current = next
+    saveWorkshop(next)
+    modeRef.current = 'challenges'
+    setMode('challenges')
+    setSelected(null)
+    setHover(null)
+    workshopLeft()
+    goTo(challengeIndex)
+  }, [challengeIndex, engine, goTo])
+
+  const buy = useCallback(
+    (id: UpgradeId) => {
+      const current: WorkshopState = {
+        ...workshopRef.current,
+        board: sanitizeBoard(engine.board),
+      }
+      const cost = nextUpgradeCost(current, id)
+      const next = buyUpgrade(current, id)
+      if (next === current || cost == null) return
+      const rateAfter = productionRateFor(engine.board, engine.snapshot, next)
+      commitWorkshop(next)
+      upgradeBought(id, upgradeLevel(next, id), cost, rateAfter)
+      flash(`Mejora comprada: ${upgradeDef(id).name} nivel ${upgradeLevel(next, id)}.`)
+      force()
+    },
+    [commitWorkshop, engine, flash],
+  )
+
+  const doPrestige = useCallback(() => {
+    const current: WorkshopState = {
+      ...workshopRef.current,
+      board: sanitizeBoard(engine.board),
+    }
+    if (!patentAvailable(current)) return
+    const rateBefore = productionRateFor(engine.board, engine.snapshot, current)
+    const earned = patentsEarned(current)
+    const runEarned = current.runEarned
+    const next = prestige(current)
+    commitWorkshop(next)
+    productionSeenRef.current = false
+    prestigeDone(next.patents, runEarned, rateBefore)
+    setPrestigeOpen(true)
+    flash(
+      `${earned} patente${earned > 1 ? 's' : ''} registrada${earned > 1 ? 's' : ''}. La run vuelve a cero.`,
+    )
+    force()
+  }, [commitWorkshop, engine, flash])
+
+  // Bucle de simulación: paso fijo, independiente del refresco de pantalla.
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    let acc = 0
+    let ui = 0
+    let won = false
+
+    const frame = (now: number) => {
+      const real = Math.min(0.12, (now - last) / 1000)
+      last = now
+      acc = Math.min(acc + real, 0.3)
+
+      let steps = 0
+      while (acc >= DT && steps < 24) {
+        engine.step(DT)
+        if (modeRef.current === 'challenges') {
+          const challenge = challengeRef.current
+          const result = challenge.check(engine.board, engine.snapshot, DT, runtimeRef.current)
+          progressRef.current = result.progress
+          if (result.ok) okRef.current = true
+        }
+        acc -= DT
+        steps++
+      }
+
+      if (modeRef.current === 'workshop') {
+        const rate = productionRateFor(engine.board, engine.snapshot, workshopRef.current)
+        if (rate > 0.0001) {
+          workshopRef.current = accrue(workshopRef.current, rate, real)
+          saveDirtyRef.current = true
+          if (!productionSeenRef.current) {
+            productionSeenRef.current = true
+            productionStarted(rate)
+          }
+        }
+        if (saveDirtyRef.current && now - lastSaveRef.current > 1500) {
+          persistWorkshop()
+        }
+      }
+
+      if (
+        modeRef.current === 'challenges' &&
+        !firstLampSeenRef.current &&
+        engine.snapshot.brightness.some((value) => value > 0.05)
+      ) {
+        firstLampSeenRef.current = true
+        firstLampLit(challengeRef.current.id)
+      }
+
+      if (modeRef.current === 'challenges' && okRef.current && !won && !wonRef.current) {
+        won = true
+        wonRef.current = true
+        const seconds = (performance.now() - attemptRef.current.start) / 1000
+        const burns = engine.burnCount - attemptRef.current.burns
+        finishAttemptNow('completed')
+        const current = CHALLENGES[indexRef.current]
+        const updated = recordCompletion(
+          progressStoreRef.current,
+          current.id,
+          indexRef.current,
+          seconds,
+          burns,
+          CHALLENGES.length,
+        )
+        progressStoreRef.current = updated
+        saveProgress(updated)
+        setUnlocked(updated.unlocked)
+        setRunStats({ seconds, burns })
+        setSuccess(true)
+        const reward = challengeReward(current.id)
+        const claimed = claimReward(workshopRef.current, current.id, reward)
+        if (claimed !== workshopRef.current) {
+          commitWorkshop(claimed)
+          setLastReward(reward)
+        } else {
+          setLastReward(null)
+        }
+      }
+
+      ui += real
+      if (ui > 0.07) {
+        ui = 0
+        if (modeRef.current === 'workshop') setWorkshop(workshopRef.current)
+        force()
+      }
+      raf = requestAnimationFrame(frame)
+    }
+
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [engine, challengeIndex, finishAttemptNow, flash, commitWorkshop, persistWorkshop])
+
+  const rotate = useCallback(() => {
+    if (selected) {
+      const cell = cellOf(selected.x, selected.y)
+      if (cell && cell.kind !== 'wire') {
+        engine.updateCell(selected.x, selected.y, { rot: cell.rot === 0 ? 1 : 0 })
+      }
+    }
+    setRot((r) => (r === 0 ? 1 : 0))
+  }, [engine, selected])
+
+  const placeAt = (x: number, y: number, rightButton = false) => {
+    const existing = cellOf(x, y)
+    if (rightButton || tool === 'erase') {
+      if (existing) engine.erase(x, y)
+      if (selected && selected.x === x && selected.y === y) setSelected(null)
+      return
+    }
+    if (tool === 'probe') {
+      if (existing?.kind === 'wire') {
+        engine.setProbe(y * engine.board.w + x)
+        setSelected(null)
+        flash('Sonda colocada: lee la tensión de ese nodo.')
+      } else {
+        flash('La sonda va sobre un cable. Colócala en un punto del circuito.')
+      }
+      return
+    }
+    if (tool === 'select') {
+      if (!existing) {
+        setSelected(null)
+        return
+      }
+      setSelected({ x, y })
+      if (existing.kind === 'switch') engine.toggleSwitch(x, y)
+      return
+    }
+    if (existing) {
+      if (existing.kind === 'switch') {
+        engine.toggleSwitch(x, y)
+        setSelected({ x, y })
+        return
+      }
+      if (existing.kind === tool && existing.kind !== 'wire') {
+        engine.updateCell(x, y, { rot: existing.rot === 0 ? 1 : 0 })
+        setRot(existing.rot === 0 ? 1 : 0)
+        setSelected({ x, y })
+      } else {
+        setSelected({ x, y })
+      }
+      return
+    }
+    const cell: Cell = { kind: tool, rot }
+    if (tool === 'switch') cell.closed = true
+    if (tool === 'resistor') cell.value = 100
+    engine.place(x, y, cell)
+    if (tool !== 'wire' && modeRef.current === 'challenges') {
+      componentPlaced(attemptRef.current.id, tool)
+    }
+    setSelected({ x, y })
+    if (tool === 'battery') setTool('wire')
+  }
+
+  const dragAt = (x: number, y: number) => {
+    const existing = cellOf(x, y)
+    if (tool === 'erase') {
+      if (existing) engine.erase(x, y)
+      return
+    }
+    if (tool === 'wire' && !existing) engine.place(x, y, { kind: 'wire', rot: 0 })
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (key === 'r') {
+        event.preventDefault()
+        rotate()
+      } else if (key === 'delete' || key === 'backspace') {
+        if (selected) {
+          engine.erase(selected.x, selected.y)
+          setSelected(null)
+        }
+      } else if (key === 'escape') {
+        setSelected(null)
+        setTool('select')
+      } else if (HOTKEYS[key]) {
+        const candidate = HOTKEYS[key]
+        const allowedTools =
+          mode === 'workshop' ? workshopTools(unlocked) : CHALLENGES[challengeIndex].tools
+        const allowed =
+          candidate === 'select' ||
+          candidate === 'erase' ||
+          (allowedTools as readonly string[]).includes(candidate)
+        if (allowed) setTool(candidate)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [engine, selected, rotate, challengeIndex, mode, unlocked])
+
+  // Al cerrar o recargar, damos por terminado el intento y guardamos el taller.
+  useEffect(() => {
+    const onHide = () => {
+      if (modeRef.current === 'challenges') {
+        finishAttemptNow('left')
+        pageHidden(challengeRef.current.id)
+      } else {
+        const next = {
+          ...workshopRef.current,
+          board: sanitizeBoard(engine.board),
+        }
+        workshopRef.current = next
+        saveWorkshop(next)
+      }
+    }
+    window.addEventListener('pagehide', onHide)
+    return () => window.removeEventListener('pagehide', onHide)
+  }, [engine, finishAttemptNow])
+
+  // Cualquier cambio del tablero en el taller se persiste en el siguiente ciclo.
+  useEffect(
+    () =>
+      engine.subscribe(() => {
+        if (modeRef.current === 'workshop') saveDirtyRef.current = true
+      }),
+    [engine],
+  )
+
+  const clearBoard = useCallback(() => {
+    if (!window.confirm('¿Vaciar el tablero del taller? Las mejoras y las chispas se conservan.')) {
+      return
+    }
+    engine.load([])
+    setSelected(null)
+    setHover(null)
+    saveDirtyRef.current = true
+    flash('Tablero vacío. Las mejoras siguen en el taller.')
+  }, [engine, flash])
+
+  const selectedCell = selected ? cellOf(selected.x, selected.y) : null
+  const selectedReadout = selected
+    ? engine.snapshot.readouts[selected.y * engine.board.w + selected.x]
+    : null
+  const selectedBrightness =
+    selected && selectedCell?.kind === 'lamp'
+      ? engine.snapshot.brightness[selected.y * engine.board.w + selected.x]
+      : 0
+
+  const hoverReadout = hover
+    ? engine.snapshot.readouts[hover.y * engine.board.w + hover.x]
+    : null
+  const burned = engine.board.cells.some((cell) => cell?.kind === 'lamp' && cell.burned)
+  const snap = engine.snapshot
+  const liveRate = mode === 'workshop' ? productionRateFor(engine.board, snap, workshop) : 0
+  const study = getStudy() ?? initialStudy
+  const summary = summarize(study, CHALLENGES.map((challenge) => challenge.id), Date.now())
+  const chispas = Math.floor(workshop.chispas)
+  const rateLabel = liveRate.toFixed(1).replace('.', ',')
+
+  let status =
+    mode === 'workshop'
+      ? 'Construye una lámpara estable para producir chispas.'
+      : 'Coloca una pila y cierra el camino.'
+  let tone = 'idle'
+  if (!snap.hasBattery && engine.board.cells.some(Boolean)) {
+    status = 'No hay pila: el circuito no tiene fuerza.'
+    tone = 'warn'
+  }
+  if (snap.hasBattery && !snap.shortCircuit && !burned) {
+    status = `Corriente ${Math.abs(snap.batteryCurrent).toFixed(3)} A · ${Math.abs(
+      snap.batteryPower,
+    ).toFixed(2)} W`
+    tone = 'live'
+  }
+  if (burned) {
+    status = 'Lámpara fundida. Pulsa Reparar para devolverla.'
+    tone = 'danger'
+  }
+  if (snap.shortCircuit) {
+    status = 'Cortocircuito: la pila está entregando demasiada corriente.'
+    tone = 'danger'
+  }
+  if (hover && hoverReadout) {
+    status = `Nodo ${hoverReadout.net} · ${Math.abs(hoverReadout.nodeVoltage).toFixed(2)} V`
+  }
+  if (notice) {
+    status = notice
+    tone = 'warn'
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          CORRIENTE<span className="brand-dot">_</span>
+        </div>
+        <div className="era-chip">Era 0 · Electricidad</div>
+        {workshopUnlocked && (
+          <nav className="mode-nav" aria-label="Modo de juego">
+            <button
+              type="button"
+              className={`mode-btn ${mode === 'challenges' ? 'is-active' : ''}`}
+              onClick={openChallenges}
+            >
+              Retos
+            </button>
+            <button
+              type="button"
+              className={`mode-btn ${mode === 'workshop' ? 'is-active' : ''}`}
+              onClick={enterWorkshop}
+            >
+              Taller
+            </button>
+          </nav>
+        )}
+        <div className="topbar-spacer" />
+        {workshopUnlocked && (
+          <div className={`resource-chip ${mode === 'workshop' ? 'is-live' : ''}`}>
+            <span className="resource-icon">✦</span>
+            <b>{chispas}</b>
+            <span className="resource-rate">
+              {mode === 'workshop' ? `+${rateLabel}/s` : 'en pausa'}
+            </span>
+          </div>
+        )}
+        <button type="button" className="btn btn-ghost" onClick={() => setDataOpen(true)}>
+          Datos
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => engine.repair()}>
+          Reparar
+        </button>
+        {mode === 'workshop' ? (
+          <button type="button" className="btn btn-ghost" onClick={clearBoard}>
+            Limpiar
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost" onClick={() => goTo(challengeIndex)}>
+            Reiniciar
+          </button>
+        )}
+      </header>
+
+      <main className="main">
+        <Palette tools={activeTools} tool={tool} onTool={setTool} onRotate={rotate} />
+
+        <section className="stage">
+          <div className="board-frame">
+            <BoardCanvas
+              engine={engine}
+              selected={selected}
+              onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
+              onCellDrag={dragAt}
+              onHover={(cell) =>
+                setHover((prev) =>
+                  prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell,
+                )
+              }
+            />
+          </div>
+          <div className={`statusbar tone-${tone}`}>
+            <span className="status-dot" />
+            <span className="status-text">{status}</span>
+            <span className="status-meters">
+              {mode === 'workshop' && (
+                <span>
+                  <b>{rateLabel}</b> ✦/s
+                </span>
+              )}
+              <span>
+                <b>{snap.nodes}</b> nodos
+              </span>
+              {(mode === 'workshop' ? activeTools.includes('probe') : CHALLENGES[challengeIndex].probe) ? (
+                <span>
+                  <b>
+                    {snap.probeVoltage == null ? '—' : Math.abs(snap.probeVoltage).toFixed(2)}
+                  </b>{' '}
+                  V sonda
+                </span>
+              ) : (
+                <span>
+                  <b>{Math.min(1.2, Math.max(...snap.brightness, 0)).toFixed(2)}</b> brillo
+                </span>
+              )}
+            </span>
+          </div>
+        </section>
+
+        <aside className="sidebar">
+          {mode === 'workshop' ? (
+            <WorkshopPanel
+              workshop={workshop}
+              rate={liveRate}
+              onBuy={buy}
+              onPrestige={doPrestige}
+              onChallenges={openChallenges}
+            />
+          ) : (
+            <ChallengePanel
+              challenge={CHALLENGES[challengeIndex]}
+              index={challengeIndex}
+              total={CHALLENGES.length}
+              progress={progressRef.current}
+              success={success}
+              stats={runStats}
+              probeVoltage={snap.probeVoltage}
+              unlocked={unlocked}
+              workshopUnlocked={workshopUnlocked}
+              onWorkshop={enterWorkshop}
+              reward={lastReward}
+              onNext={() => goTo(challengeIndex + 1)}
+              onRestart={() => goTo(challengeIndex)}
+              onSelect={goTo}
+              onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
+              onData={() => setDataOpen(true)}
+            />
+          )}
+          <Inspector
+            cell={selectedCell}
+            readout={selectedReadout}
+            brightness={selectedBrightness}
+            onValue={(value) => selected && engine.updateCell(selected.x, selected.y, { value })}
+            onToggle={() => selected && engine.toggleSwitch(selected.x, selected.y)}
+            onRotate={rotate}
+            onDelete={() => {
+              if (selected) {
+                engine.erase(selected.x, selected.y)
+                setSelected(null)
+              }
+            }}
+          />
+        </aside>
+      </main>
+
+      <DataPanel
+        open={dataOpen}
+        study={study}
+        summary={summary}
+        titles={TITLES}
+        onClose={() => setDataOpen(false)}
+        onSurvey={(survey) => {
+          submitSurvey(survey)
+          force()
+        }}
+        onReset={() => {
+          finishAttemptNow('left')
+          clearProgress()
+          clearWorkshop()
+          progressStoreRef.current = emptyProgress()
+          resetStudy(studyContext())
+          firstLampSeenRef.current = false
+          productionSeenRef.current = false
+          const freshWorkshop = createWorkshop()
+          workshopRef.current = freshWorkshop
+          setWorkshop(freshWorkshop)
+          modeRef.current = 'challenges'
+          setMode('challenges')
+          setUnlocked(0)
+          setDataOpen(false)
+          goTo(0)
+        }}
+      />
+
+      <PrestigeModal
+        open={prestigeOpen}
+        patents={workshop.patents}
+        onClose={() => setPrestigeOpen(false)}
+      />
+    </div>
+  )
+}

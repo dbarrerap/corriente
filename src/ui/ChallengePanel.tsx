@@ -1,0 +1,151 @@
+import type { Challenge } from '../game/challenges'
+
+interface Props {
+  challenge: Challenge
+  index: number
+  total: number
+  progress: number
+  success: boolean
+  stats: { seconds: number; burns: number } | null
+  probeVoltage: number | null
+  onNext: () => void
+  onRestart: () => void
+  onSelect: (index: number) => void
+  onHint: () => void
+  onData: () => void
+  unlocked: number
+  workshopUnlocked?: boolean
+  onWorkshop?: () => void
+  reward?: number | null
+}
+
+export default function ChallengePanel({
+  challenge,
+  index,
+  total,
+  progress,
+  success,
+  stats,
+  probeVoltage,
+  onNext,
+  onRestart,
+  onSelect,
+  onHint,
+  onData,
+  unlocked,
+  workshopUnlocked,
+  onWorkshop,
+  reward,
+}: Props) {
+  const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100)
+
+  return (
+    <section className={`panel challenge ${success ? 'is-success' : ''}`}>
+      <div className="challenge-head">
+        <span className="challenge-index">Reto {String(index + 1).padStart(2, '0')}</span>
+        <div className="challenge-dots">
+          {Array.from({ length: total }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`dot ${i === index ? 'is-current' : ''} ${i <= unlocked ? 'is-open' : ''}`}
+              disabled={i > unlocked}
+              onClick={() => onSelect(i)}
+              aria-label={`Reto ${i + 1}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <h2>{challenge.title}</h2>
+      <p className="tagline">{challenge.tagline}</p>
+      <p className="brief">{challenge.brief}</p>
+
+      <div className="objective">
+        <span className="objective-label">Objetivo</span>
+        <span>{challenge.objective}</span>
+      </div>
+
+      <dl className="specs">
+        {challenge.specs.map((spec) => (
+          <div key={spec}>
+            <dt>·</dt>
+            <dd>{spec}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {challenge.probe && (
+        <div className={`probe-readout ${success ? 'is-ok' : ''}`}>
+          <span className="probe-label">Sonda</span>
+          <span className="probe-value">
+            {probeVoltage == null ? 'sin colocar' : `${Math.abs(probeVoltage).toFixed(2)} V`}
+          </span>
+          <span className="probe-target">
+            objetivo {challenge.probe.min.toFixed(1)}–{challenge.probe.max.toFixed(1)} V
+          </span>
+        </div>
+      )}
+
+      {success ? (
+        <div className="success-box">
+          <strong>Reto completado</strong>
+          <span>{challenge.successNote ?? 'El circuito se comporta como debe.'}</span>
+          {stats && (
+            <span className="run-stats">
+              {stats.seconds.toFixed(1)} s
+              {stats.burns > 0 ? ` · ${stats.burns} lámpara${stats.burns > 1 ? 's' : ''} fundida${stats.burns > 1 ? 's' : ''}` : ' · sin fundir nada'}
+            </span>
+          )}
+          {typeof reward === 'number' && reward > 0 && (
+            <span className="reward-chip">+{reward} ✦ al taller</span>
+          )}
+          {index + 1 < total ? (
+            <button type="button" className="btn btn-primary" onClick={onNext}>
+              Siguiente reto →
+            </button>
+          ) : (
+            <>
+              <span className="muted small">
+                Fin de la era 0. El taller sigue produciendo y la era 1 espera en el expediente.
+              </span>
+              <button type="button" className="btn btn-primary" onClick={onData}>
+                Terminar y enviar datos →
+              </button>
+            </>
+          )}
+          {workshopUnlocked && onWorkshop && (
+            <button type="button" className="btn btn-ghost" onClick={onWorkshop}>
+              Ir al taller ✦
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="stability">
+          <div className="bar">
+            <div className="bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="small muted">
+            {pct === 0 ? 'Sin cumplir el objetivo' : pct < 100 ? 'Estabilizando…' : 'Listo'}
+          </span>
+        </div>
+      )}
+
+      <details
+        className="hint"
+        onToggle={(event) => {
+          if (event.currentTarget.open) onHint()
+        }}
+      >
+        <summary>Pista</summary>
+        <p>{challenge.hint}</p>
+        {challenge.hintDiagram && <pre className="hint-diagram">{challenge.hintDiagram}</pre>}
+        {challenge.hintDetail && <p className="hint-detail">{challenge.hintDetail}</p>}
+      </details>
+
+      <button type="button" className="btn btn-ghost restart" onClick={onRestart}>
+        Reiniciar reto
+      </button>
+    </section>
+  )
+}
