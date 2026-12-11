@@ -311,10 +311,88 @@ if (!clearedPanel.toLowerCase().includes('primer contacto')) {
   throw new Error(`Borrar datos no reinició la partida: ${clearedPanel}`)
 }
 
+// Móvil: orden de lectura, zoom táctil y colocación con vista previa.
+const mobileContext = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+})
+const mobile = await mobileContext.newPage()
+mobile.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+mobile.on('pageerror', (err) => errors.push(String(err)))
+await mobile.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
+await mobile.waitForTimeout(600)
+
+const order = await mobile.evaluate(() => {
+  const top = (selector) => {
+    const element = document.querySelector(selector)
+    return element ? element.getBoundingClientRect().top + window.scrollY : null
+  }
+  return {
+    workshop: top('.workshop'),
+    stage: top('.stage'),
+    palette: top('.palette'),
+    inspector: top('.inspector'),
+  }
+})
+if (
+  order.workshop == null ||
+  order.stage == null ||
+  order.palette == null ||
+  order.inspector == null ||
+  !(order.workshop < order.stage && order.stage < order.palette && order.palette < order.inspector)
+) {
+  throw new Error(`El orden móvil no es instrucciones, tablero, piezas, inspector: ${JSON.stringify(order)}`)
+}
+if ((await mobile.locator('.rotate-hint').count()) !== 1) {
+  throw new Error('No aparece el aviso de orientación en móvil')
+}
+if ((await mobile.locator('.board-tools-value').innerText()).trim() !== '2×') {
+  throw new Error('El tablero móvil no arranca con zoom táctil')
+}
+
+await mobile.getByRole('button', { name: 'Lámpara', exact: true }).click()
+const mobileFrame = mobile.locator('.board-scroll')
+await mobileFrame.scrollIntoViewIfNeeded()
+await mobile.waitForTimeout(250)
+const mobileBox = await mobileFrame.boundingBox()
+if (!mobileBox) throw new Error('El tablero móvil no tiene caja visible')
+await mobile.touchscreen.tap(
+  mobileBox.x + mobileBox.width / 2,
+  mobileBox.y + mobileBox.height / 2,
+)
+await mobile.waitForTimeout(200)
+if ((await mobile.locator('.place-preview').count()) !== 1) {
+  throw new Error('El toque no abrió la vista previa de colocación')
+}
+const previewLabel = await mobile.locator('.place-preview-label').innerText()
+if (!/lámpara/i.test(previewLabel)) {
+  throw new Error(`La vista previa muestra otra pieza: ${previewLabel}`)
+}
+await mobile.getByRole('button', { name: 'Girar', exact: true }).click()
+await mobile.getByRole('button', { name: 'Colocar', exact: true }).click()
+await mobile.waitForTimeout(400)
+const mobileCells = await mobile.evaluate(() => {
+  const raw = localStorage.getItem('corriente.workshop.v1')
+  if (!raw) return []
+  const data = JSON.parse(raw)
+  return (data.board?.cells ?? [])
+    .filter(Boolean)
+    .map((entry) => ({ kind: entry.kind, rot: entry.rot }))
+})
+if (!mobileCells.some((entry) => entry.kind === 'lamp' && entry.rot === 1)) {
+  throw new Error(`La colocación táctil no guardó la orientación: ${JSON.stringify(mobileCells)}`)
+}
+await mobile.screenshot({ path: `${OUT}/16-movil-tactil.png`, fullPage: true })
+await mobileContext.close()
+
 await browser.close()
 
 if (errors.length) {
   console.error('Errores de consola:\n' + errors.join('\n'))
   process.exit(1)
 }
-console.log('OK: retos, taller, patente, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.')
+console.log('OK: retos, taller, patente, móvil, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.')

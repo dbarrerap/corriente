@@ -50,6 +50,12 @@ npm run analyze # agrega los JSON de la carpeta playtest/
 | Medir una tensión | Elige Sonda y haz clic sobre un cable |
 | Reparar lámparas fundidas | Botón **Reparar** |
 
+En móvil y tableta el orden de lectura es **instrucciones, tablero, piezas, inspector**. El
+tablero arranca con zoom 2× y se puede alejar o acercar; con zoom hay que arrastrarlo para
+desplazarse. Para colocar una pieza, toca una celda: verás una vista previa con su orientación
+y los botones **Colocar**, **Girar** y **Cancelar**. Un segundo toque en la misma celda también
+confirma. En horizontal el tablero gana espacio y el aviso de orientación desaparece.
+
 En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y
 patente. Ambos atajos se ignoran en el build de producción.

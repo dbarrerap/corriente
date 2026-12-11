@@ -28,11 +28,12 @@ const HOTKEY: Record<Tool, string> = {
 interface Props {
   tools: ChallengeTool[]
   tool: Tool
+  coarse?: boolean
   onTool: (tool: Tool) => void
   onRotate: () => void
 }
 
-export default function Palette({ tools, tool, onTool, onRotate }: Props) {
+export default function Palette({ tools, tool, coarse, onTool, onRotate }: Props) {
   const list: Tool[] = ['select', ...tools, 'erase']
   return (
     <aside className="panel palette">
@@ -57,7 +58,9 @@ export default function Palette({ tools, tool, onTool, onRotate }: Props) {
         Rotar <kbd>R</kbd>
       </button>
       <p className="palette-note">
-        Arrastra para tender cable. Clic derecho borra. Clic en un interruptor lo abre o cierra.
+        {coarse
+          ? 'Toca una celda para previsualizar la pieza y confírmala con Colocar. Arrastra el tablero para desplazarlo.'
+          : 'Arrastra para tender cable. Clic derecho borra. Clic en un interruptor lo abre o cierra.'}
       </p>
     </aside>
   )

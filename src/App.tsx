@@ -54,8 +54,8 @@ import {
 } from './game/workshop'
 import { clearWorkshop, loadWorkshop, saveWorkshop } from './game/workshopStorage'
 import { summarize, type StudyRecord } from './game/study'
-import type { Cell, Rot } from './sim/types'
-import BoardCanvas from './ui/BoardCanvas'
+import type { Cell, Kind, Rot } from './sim/types'
+import BoardCanvas, { type PendingPlacement } from './ui/BoardCanvas'
 import Palette, { type Tool } from './ui/Palette'
 import Inspector from './ui/Inspector'
 import ChallengePanel from './ui/ChallengePanel'
@@ -74,6 +74,15 @@ function workshopTools(unlocked: number): ChallengeTool[] {
   if (unlocked >= 3) tools.push('switch')
   if (unlocked >= 5) tools.push('probe')
   return tools
+}
+
+const ZOOM_STEPS = [1, 1.5, 2, 3] as const
+const KIND_NAMES: Record<Kind, string> = {
+  wire: 'Cable',
+  battery: 'Pila',
+  lamp: 'Lámpara',
+  resistor: 'Resistencia',
+  switch: 'Interruptor',
 }
 
 interface Boot {
@@ -167,6 +176,14 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
   const [prestigeOpen, setPrestigeOpen] = useState(false)
+  const [coarse] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+  )
+  const [zoom, setZoom] = useState(coarse ? 2 : 1)
+  const [rotateHint, setRotateHint] = useState(true)
+  const [pending, setPendingState] = useState<PendingPlacement | null>(null)
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
@@ -177,6 +194,8 @@ export default function App() {
   const productionSeenRef = useRef(false)
   const saveDirtyRef = useRef(false)
   const lastSaveRef = useRef(0)
+  const pendingRef = useRef<PendingPlacement | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const workshopUnlocked = unlocked >= 1
   const activeTools: ChallengeTool[] =
@@ -217,6 +236,46 @@ export default function App() {
     saveDirtyRef.current = false
     lastSaveRef.current = performance.now()
   }, [engine])
+
+  const updatePending = useCallback((next: PendingPlacement | null) => {
+    pendingRef.current = next
+    setPendingState(next)
+  }, [])
+
+  const chooseTool = useCallback(
+    (next: Tool) => {
+      setTool(next)
+      updatePending(null)
+    },
+    [updatePending],
+  )
+
+  const changeZoom = useCallback(
+    (direction: 1 | -1) => {
+      const currentIndex = ZOOM_STEPS.indexOf(zoom as (typeof ZOOM_STEPS)[number])
+      const nextIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, currentIndex + direction))
+      const next = ZOOM_STEPS[nextIndex]
+      if (next === zoom) return
+      const box = scrollRef.current
+      const centerX =
+        box && box.scrollWidth > 0
+          ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth
+          : 0.5
+      const centerY =
+        box && box.scrollHeight > 0
+          ? (box.scrollTop + box.clientHeight / 2) / box.scrollHeight
+          : 0.5
+      setZoom(next)
+      updatePending(null)
+      requestAnimationFrame(() => {
+        const frame = scrollRef.current
+        if (!frame) return
+        frame.scrollLeft = centerX * frame.scrollWidth - frame.clientWidth / 2
+        frame.scrollTop = centerY * frame.scrollHeight - frame.clientHeight / 2
+      })
+    },
+    [updatePending, zoom],
+  )
 
   const runtimeRef = useRef<ChallengeRuntime>(freshRuntime())
   const attemptRef = useRef({ id: '', start: performance.now(), burns: 0 })
@@ -271,6 +330,19 @@ export default function App() {
     saveWorkshop(next)
   }, [])
 
+  // Al cambiar de modo o de reto centra el tablero dentro de la ventana de zoom.
+  useEffect(() => {
+    const frame = scrollRef.current
+    if (!frame) return
+    const center = () => {
+      frame.scrollLeft = Math.max(0, (frame.scrollWidth - frame.clientWidth) / 2)
+      frame.scrollTop = Math.max(0, (frame.scrollHeight - frame.clientHeight) / 2)
+    }
+    center()
+    const raf = requestAnimationFrame(center)
+    return () => cancelAnimationFrame(raf)
+  }, [challengeIndex, mode])
+
   const goTo = useCallback(
     (next: number) => {
       const clamped = Math.max(0, Math.min(CHALLENGES.length - 1, next))
@@ -291,13 +363,14 @@ export default function App() {
       setSuccess(false)
       setRunStats(null)
       setLastReward(null)
+      updatePending(null)
       engine.load(CHALLENGES[clamped].start ?? [])
       progressStoreRef.current = touchIndex(progressStoreRef.current, clamped)
       saveProgress(progressStoreRef.current)
       startAttemptFor(CHALLENGES[clamped].id, clamped)
       force()
     },
-    [engine, finishAttemptNow, startAttemptFor],
+    [engine, finishAttemptNow, startAttemptFor, updatePending],
   )
 
   const enterWorkshop = useCallback(() => {
@@ -314,12 +387,13 @@ export default function App() {
     setRot(0)
     setTool('select')
     setNotice(null)
+    updatePending(null)
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
     saveDirtyRef.current = false
     lastSaveRef.current = performance.now()
     workshopEntered()
     force()
-  }, [engine, finishAttemptNow, workshopUnlocked])
+  }, [engine, finishAttemptNow, updatePending, workshopUnlocked])
 
   const openChallenges = useCallback(() => {
     if (modeRef.current === 'challenges') return
@@ -470,6 +544,11 @@ export default function App() {
   }, [engine, challengeIndex, finishAttemptNow, flash, commitWorkshop, persistWorkshop])
 
   const rotate = useCallback(() => {
+    const active = pendingRef.current
+    if (active) {
+      updatePending({ ...active, rot: active.rot === 0 ? 1 : 0 })
+      return
+    }
     if (selected) {
       const cell = cellOf(selected.x, selected.y)
       if (cell && cell.kind !== 'wire') {
@@ -477,9 +556,9 @@ export default function App() {
       }
     }
     setRot((r) => (r === 0 ? 1 : 0))
-  }, [engine, selected])
+  }, [engine, selected, updatePending])
 
-  const placeAt = (x: number, y: number, rightButton = false) => {
+  const placeAt = (x: number, y: number, rightButton = false, forcedRot?: Rot) => {
     const existing = cellOf(x, y)
     if (rightButton || tool === 'erase') {
       if (existing) engine.erase(x, y)
@@ -520,7 +599,7 @@ export default function App() {
       }
       return
     }
-    const cell: Cell = { kind: tool, rot }
+    const cell: Cell = { kind: tool, rot: forcedRot ?? rot }
     if (tool === 'switch') cell.closed = true
     if (tool === 'resistor') cell.value = 100
     engine.place(x, y, cell)
@@ -538,6 +617,33 @@ export default function App() {
       return
     }
     if (tool === 'wire' && !existing) engine.place(x, y, { kind: 'wire', rot: 0 })
+  }
+
+  const confirmPlacement = () => {
+    const active = pendingRef.current
+    if (!active) return
+    updatePending(null)
+    setRot(active.rot)
+    placeAt(active.x, active.y, false, active.rot)
+  }
+
+  /** En táctil el primer toque previsualiza; el segundo confirma. */
+  const tapAt = (x: number, y: number) => {
+    const active = pendingRef.current
+    if (active && active.x === x && active.y === y) {
+      confirmPlacement()
+      return
+    }
+    if (tool === 'select' || tool === 'erase' || tool === 'probe' || tool === 'wire') {
+      placeAt(x, y)
+      return
+    }
+    if (cellOf(x, y)) {
+      placeAt(x, y)
+      return
+    }
+    setSelected(null)
+    updatePending({ x, y, kind: tool, rot })
   }
 
   useEffect(() => {
@@ -712,21 +818,99 @@ export default function App() {
       </header>
 
       <main className="main">
-        <Palette tools={activeTools} tool={tool} onTool={setTool} onRotate={rotate} />
+        <Palette
+          tools={activeTools}
+          tool={tool}
+          coarse={coarse}
+          onTool={chooseTool}
+          onRotate={rotate}
+        />
 
         <section className="stage">
-          <div className="board-frame">
-            <BoardCanvas
-              engine={engine}
-              selected={selected}
-              onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
-              onCellDrag={dragAt}
-              onHover={(cell) =>
-                setHover((prev) =>
-                  prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell,
-                )
-              }
-            />
+          {coarse && rotateHint && (
+            <div className="rotate-hint" role="status">
+              <span>Gira el teléfono en horizontal para ver mejor el tablero.</span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setRotateHint(false)}
+              >
+                Entendido
+              </button>
+            </div>
+          )}
+
+          {coarse && (
+            <div className="board-tools" aria-label="Vista del tablero">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => changeZoom(-1)}
+                disabled={zoom === ZOOM_STEPS[0]}
+                aria-label="Alejar tablero"
+              >
+                −
+              </button>
+              <span className="board-tools-value">
+                {String(zoom).replace('.', ',')}×
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => changeZoom(1)}
+                disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                aria-label="Acercar tablero"
+              >
+                +
+              </button>
+              <span className="board-tools-hint">
+                Toca una celda para previsualizar
+              </span>
+            </div>
+          )}
+
+          {pending && (
+            <div className="place-preview" role="status">
+              <span className="place-preview-label">
+                {KIND_NAMES[pending.kind]} · {pending.rot === 0 ? 'horizontal' : 'vertical'}
+              </span>
+              <div className="place-preview-actions">
+                <button type="button" className="btn btn-primary" onClick={confirmPlacement}>
+                  Colocar
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={rotate}>
+                  Girar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => updatePending(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="board-scroll" ref={scrollRef}>
+            <div className="board-scale" style={{ width: `${zoom * 100}%` }}>
+              <div className="board-frame">
+                <BoardCanvas
+                  engine={engine}
+                  selected={selected}
+                  pending={pending}
+                  coarse={coarse}
+                  onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
+                  onCellTap={tapAt}
+                  onCellDrag={dragAt}
+                  onHover={(cell) =>
+                    setHover((prev) =>
+                      prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell,
+                    )
+                  }
+                />
+              </div>
+            </div>
           </div>
           <div className={`statusbar tone-${tone}`}>
             <span className="status-dot" />

@@ -7,10 +7,20 @@ import type { Cell } from '../sim/types'
 const CELL = 34
 const C = CELL
 
+export interface PendingPlacement {
+  x: number
+  y: number
+  kind: 'battery' | 'lamp' | 'resistor' | 'switch'
+  rot: 0 | 1
+}
+
 interface Props {
   engine: Engine
   selected: { x: number; y: number } | null
+  pending: PendingPlacement | null
+  coarse: boolean
   onCellDown: (x: number, y: number, button: number) => void
+  onCellTap: (x: number, y: number) => void
   onCellDrag: (x: number, y: number) => void
   onHover: (cell: { x: number; y: number } | null) => void
 }
@@ -27,13 +37,41 @@ const COLORS = {
   red: '#ff5d5d',
 }
 
-export default function BoardCanvas({ engine, selected, onCellDown, onCellDrag, onHover }: Props) {
+export default function BoardCanvas({
+  engine,
+  selected,
+  pending,
+  coarse,
+  onCellDown,
+  onCellTap,
+  onCellDrag,
+  onHover,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hoverRef = useRef<{ x: number; y: number } | null>(null)
   const paintingRef = useRef(false)
   const lastCellRef = useRef<string>('')
-  const propsRef = useRef({ engine, selected, onCellDown, onCellDrag, onHover })
-  propsRef.current = { engine, selected, onCellDown, onCellDrag, onHover }
+  const touchStartRef = useRef<{ x: number; y: number; id: number } | null>(null)
+  const propsRef = useRef({
+    engine,
+    selected,
+    pending,
+    coarse,
+    onCellDown,
+    onCellTap,
+    onCellDrag,
+    onHover,
+  })
+  propsRef.current = {
+    engine,
+    selected,
+    pending,
+    coarse,
+    onCellDown,
+    onCellTap,
+    onCellDrag,
+    onHover,
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -142,6 +180,36 @@ export default function BoardCanvas({ engine, selected, onCellDown, onCellDrag, 
         }
       }
 
+      // Vista previa de la pieza que se va a colocar en táctil.
+      const placement = propsRef.current.pending
+      if (placement) {
+        ctx.save()
+        ctx.setLineDash([5, 4])
+        ctx.strokeStyle = 'rgba(125, 255, 178, 0.75)'
+        ctx.lineWidth = 2
+        roundRect(
+          ctx,
+          placement.x * C + 2,
+          placement.y * C + 2,
+          C - 4,
+          C - 4,
+          5,
+        )
+        ctx.stroke()
+        ctx.restore()
+        ctx.save()
+        ctx.globalAlpha = 0.62
+        drawComponent(
+          ctx,
+          { kind: placement.kind, rot: placement.rot } as Cell,
+          placement.x,
+          placement.y,
+          0,
+          0,
+        )
+        ctx.restore()
+      }
+
       // Selección y hover.
       const p2 = propsRef.current
       if (p2.selected) strokeCell(ctx, p2.selected.x, p2.selected.y, COLORS.amber, 2)
@@ -246,11 +314,22 @@ export default function BoardCanvas({ engine, selected, onCellDown, onCellDrag, 
     <canvas
       ref={canvasRef}
       className="board"
-      style={{ aspectRatio: `${engine.board.w} / ${engine.board.h}` }}
+      style={{
+        aspectRatio: `${engine.board.w} / ${engine.board.h}`,
+        touchAction: coarse ? 'pan-x pan-y' : 'none',
+      }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const cell = toCell(e)
         if (!cell) return
+        if (coarse && e.pointerType !== 'mouse') {
+          // En táctil no se pinta al arrastrar: se toca para previsualizar y se
+          // confirma. Así el dedo puede desplazar el tablero con zoom.
+          touchStartRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+          hoverRef.current = cell
+          propsRef.current.onHover(cell)
+          return
+        }
         e.currentTarget.setPointerCapture(e.pointerId)
         paintingRef.current = true
         lastCellRef.current = `${cell.x},${cell.y}`
@@ -260,13 +339,38 @@ export default function BoardCanvas({ engine, selected, onCellDown, onCellDrag, 
         const cell = toCell(e)
         hoverRef.current = cell
         propsRef.current.onHover(cell)
+        const start = touchStartRef.current
+        if (start) {
+          const moved =
+            Math.abs(e.clientX - start.x) > 10 || Math.abs(e.clientY - start.y) > 10
+          if (moved) paintingRef.current = true
+          return
+        }
         if (!paintingRef.current || !cell) return
         const key = `${cell.x},${cell.y}`
         if (key === lastCellRef.current) return
         lastCellRef.current = key
         propsRef.current.onCellDrag(cell.x, cell.y)
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        const start = touchStartRef.current
+        if (start && start.id === e.pointerId) {
+          const moved =
+            Math.abs(e.clientX - start.x) > 10 || Math.abs(e.clientY - start.y) > 10
+          touchStartRef.current = null
+          paintingRef.current = false
+          if (!moved) {
+            const cell = toCell(e)
+            if (cell) propsRef.current.onCellTap(cell.x, cell.y)
+          }
+          hoverRef.current = null
+          propsRef.current.onHover(null)
+          return
+        }
+        paintingRef.current = false
+      }}
+      onPointerCancel={() => {
+        touchStartRef.current = null
         paintingRef.current = false
       }}
       onPointerLeave={() => {
@@ -420,6 +524,21 @@ function drawComponent(
       break
     }
   }
+
+  // Terminales visibles y marca de orientación (pin 1). Al rotar, la marca y
+  // los bornes giran con la pieza: en móvil se distingue horizontal de vertical.
+  ctx.shadowBlur = 0
+  ctx.fillStyle = COLORS.symbolDim
+  ctx.beginPath()
+  ctx.arc(-half, 0, 2.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(half, 0, 2.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = COLORS.amber
+  ctx.beginPath()
+  ctx.arc(-half + 5, -half + 5, 2, 0, Math.PI * 2)
+  ctx.fill()
 
   if (cell.kind === 'resistor' && cell.value) {
     ctx.restore()
