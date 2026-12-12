@@ -13,7 +13,8 @@ tablero cuadrado que se adapta a la pantalla y paneles colapsables en móvil.
 - Tablero cuadrado de **15×15** con cables ortogonales, pila, lámpara, resistencia,
   interruptor y sonda de medida. Se adapta a la altura en escritorio y al ancho en móvil.
 - Seis retos con validación objetiva sobre el comportamiento del circuito (no hay una
-  solución única).
+  solución única). Al completar uno, un modal muestra tiempo, lámparas fundidas y recompensa,
+  con el botón para pasar al siguiente reto.
 - **Taller incremental**: cada lámpara estable produce chispas ✦, con dos líneas de mejora
   (Filamento y Reflector) y una **patente** que reinicia la run y da +20 % permanente.
 - Progreso persistente (retos y taller) y panel de datos de playtest con encuesta y

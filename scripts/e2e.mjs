@@ -70,11 +70,14 @@ async function buildLoop(component) {
 // Reto 1: el circuito directo enciende la lámpara y se completa al instante.
 await buildLoop(null)
 await page.waitForTimeout(120)
-await page.screenshot({ path: `${OUT}/02-lampara.png` })
 const firstPanel = await page.locator('.challenge').innerText()
 if (!firstPanel.match(/reto completado/i)) throw new Error('El reto 1 no se completó')
-
-await page.getByRole('button', { name: /Siguiente reto/ }).click()
+const firstModal = await page.locator('.success-modal').innerText()
+if (!/completado/i.test(firstModal) || !/primer contacto/i.test(firstModal)) {
+  throw new Error(`El modal de victoria no muestra el reto 1: ${firstModal}`)
+}
+await page.screenshot({ path: `${OUT}/02-lampara.png` })
+await page.locator('.success-modal').getByRole('button', { name: /Siguiente reto/ }).click()
 await page.waitForTimeout(300)
 
 // Reto 2: 20 Ω en serie mantienen la lámpara sana.
@@ -84,6 +87,11 @@ await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
 await page.getByRole('button', { name: '20Ω', exact: true }).click()
 await page.mouse.move(720, 40)
 await page.waitForTimeout(1500)
+const secondModal = await page.locator('.success-modal').innerText()
+if (!/completado/i.test(secondModal) || !/no la quemes/i.test(secondModal)) {
+  throw new Error(`El modal de victoria no muestra el reto 2: ${secondModal}`)
+}
+await page.locator('.success-modal').getByRole('button', { name: 'Seguir en este reto' }).click()
 
 const status = await page.locator('.statusbar').innerText()
 const match = status.match(/Corriente\s+([\d.]+)\s*A/)
@@ -240,8 +248,8 @@ const sixthPanel = await page.locator('.challenge').innerText()
 if (!sixthPanel.match(/reto completado/i)) throw new Error('El reto 6 no se completó')
 await page.screenshot({ path: `${OUT}/05-divisor.png` })
 
-// Panel de datos: se abre desde el cierre de la era 0, no solo desde la barra.
-await page.getByRole('button', { name: /Terminar y enviar datos/ }).click()
+// Panel de datos: se abre desde el modal de cierre de la era 0.
+await page.locator('.success-modal').getByRole('button', { name: /Terminar y enviar datos/ }).click()
 await page.waitForTimeout(250)
 const dataText = (await page.locator('.data-panel').innerText()).toLowerCase()
 if (!dataText.includes('primer') || !dataText.includes('aha')) {

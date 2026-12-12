@@ -1389,6 +1389,89 @@ kbd {
   margin-top: 14px;
 }
 
+/* ---------- Reto completado ---------- */
+
+.success-modal {
+  width: min(520px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  padding: 24px;
+}
+
+.success-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(125, 255, 178, 0.55);
+  border-radius: 50%;
+  color: var(--green);
+  font-size: 22px;
+  box-shadow: 0 0 24px rgba(125, 255, 178, 0.18);
+}
+
+.success-kicker {
+  margin: 14px 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--green-dim);
+}
+
+.success-modal h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  color: var(--green);
+  text-shadow: 0 0 16px rgba(125, 255, 178, 0.25);
+}
+
+.success-lede {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.success-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.success-stats div {
+  padding: 8px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  background: rgba(125, 255, 178, 0.045);
+}
+
+.success-stats dt {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.success-stats dd {
+  margin: 3px 0 0;
+  font-size: 15px;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.success-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.success-actions .btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
 .prestige-modal {
   width: min(460px, 100%);
   padding: 22px;

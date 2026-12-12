@@ -62,6 +62,7 @@ import Inspector from './ui/Inspector'
 import ChallengePanel from './ui/ChallengePanel'
 import WorkshopPanel from './ui/WorkshopPanel'
 import PrestigeModal from './ui/PrestigeModal'
+import SuccessModal from './ui/SuccessModal'
 import DataPanel from './ui/DataPanel'
 
 const DT = 1 / 120
@@ -161,6 +162,7 @@ export default function App() {
   const [mode, setMode] = useState<WorkshopMode>(boot.mode)
   const [workshop, setWorkshop] = useState<WorkshopState>(boot.workshop)
   const [success, setSuccess] = useState(false)
+  const [successOpen, setSuccessOpen] = useState(false)
   const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(null)
   const [lastReward, setLastReward] = useState<number | null>(null)
   const [tool, setTool] = useState<Tool>(boot.mode === 'workshop' ? 'select' : boot.index === 0 ? 'battery' : 'select')
@@ -358,9 +360,12 @@ export default function App() {
     }
   }, [engine, engine.board.w, mode])
 
-  // Al completar un reto, el panel móvil se abre para mostrar la victoria.
+  // Al completar un reto se abre el modal de victoria; en móvil también se
+  // expande el panel para que quede el contexto detrás del modal.
   useEffect(() => {
-    if (success && isPhone) setChallengeCollapsed(false)
+    if (!success) return
+    setSuccessOpen(true)
+    if (isPhone) setChallengeCollapsed(false)
   }, [success, isPhone])
 
   const goTo = useCallback(
@@ -381,6 +386,7 @@ export default function App() {
       okRef.current = false
       wonRef.current = false
       setSuccess(false)
+      setSuccessOpen(false)
       setRunStats(null)
       setLastReward(null)
       if (isPhone) setChallengeCollapsed(false)
@@ -990,8 +996,32 @@ export default function App() {
           setMode('challenges')
           setUnlocked(0)
           setDataOpen(false)
+          setSuccessOpen(false)
           goTo(0)
         }}
+      />
+
+      <SuccessModal
+        open={successOpen}
+        challenge={CHALLENGES[challengeIndex]}
+        index={challengeIndex}
+        total={CHALLENGES.length}
+        stats={runStats}
+        reward={lastReward}
+        workshopUnlocked={workshopUnlocked}
+        onNext={() => {
+          setSuccessOpen(false)
+          goTo(challengeIndex + 1)
+        }}
+        onWorkshop={() => {
+          setSuccessOpen(false)
+          enterWorkshop()
+        }}
+        onData={() => {
+          setSuccessOpen(false)
+          setDataOpen(true)
+        }}
+        onClose={() => setSuccessOpen(false)}
       />
 
       <PrestigeModal
