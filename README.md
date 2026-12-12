@@ -19,6 +19,8 @@ tablero cuadrado que se adapta a la pantalla y paneles colapsables en móvil.
   (Filamento y Reflector) y una **patente** que reinicia la run y da +20 % permanente.
 - Progreso persistente (retos, tableros de reto y taller) y panel de datos de playtest con
   encuesta y exportación a JSON.
+- Pantalla de presentación en el primer arranque: explica el objetivo de la era 0 y cómo
+  empezar. Se puede reabrir con el botón **?** de la barra superior.
 - Estética retro-futurista de garaje: fósforo verde, osciloscopio, plano técnico.
 - Cero backend, cero dependencias de red en tiempo de ejecución.
 
@@ -29,7 +31,8 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`.
+Abre `http://localhost:5173`. La primera vez verás una presentación con el objetivo del juego;
+después puedes reabrirla con el botón **?** de la barra superior.
 
 ```bash
 npm test      # 66 tests del solver, el motor, los retos, el estudio, el taller y los dispositivos
@@ -51,6 +54,7 @@ npm run analyze # agrega los JSON de la carpeta playtest/
 | Atajos de paleta | `1` seleccionar, `2` cable, `3` pila, `4` lámpara, `5` resistencia, `6` interruptor, `7` sonda, `0` borrar |
 | Medir una tensión | Elige Sonda y haz clic sobre un cable |
 | Reparar lámparas fundidas | Botón **Reparar** |
+| Ver la presentación | Botón **?** de la barra superior |
 
 En tablet el orden de lectura es **instrucciones, tablero, piezas, inspector**. El tablero
 arranca a 1×; en teléfono arranca a 2× para que las celdas sean cómodas. Con zoom hay que
@@ -112,7 +116,8 @@ recargar. El botón **Datos** de la barra superior abre el panel del playtest:
 - tabla por reto con intentos, mejor tiempo, mediana, fundidas y pistas;
 - encuesta de claridad y ganas de seguir a la era 1;
 - **Descargar JSON** y **Copiar** para sacar los datos del navegador;
-- **Borrar datos**, que limpia estudio, progreso y taller para el siguiente tester.
+- **Borrar datos**, que limpia estudio, progreso, taller y tableros de reto, y vuelve a
+  mostrar la presentación para el siguiente tester.
 
 Todo vive en el navegador: no hay red ni backend. Cada tester genera un estudio con un id
 anónimo, eventos, intentos y su encuesta.
@@ -163,6 +168,7 @@ src/game/       Retos como datos + validación + playtest + economía
   progress.ts   Progreso persistente y mejores tiempos
   device.ts     Clasificación para zoom y paneles móviles
 src/ui/         Canvas del tablero, paleta, inspector y paneles
+  IntroSplash.tsx Presentación y objetivo del primer arranque
   WorkshopPanel.tsx Producción, mejoras y patente
   PrestigeModal.tsx Cierre de run y aviso de la era 1
   DataPanel.tsx Panel del playtest, encuesta y exportación

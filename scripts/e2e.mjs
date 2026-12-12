@@ -21,9 +21,25 @@ page.on('console', (msg) => {
 })
 page.on('pageerror', (err) => errors.push(String(err)))
 
+async function dismissIntro(target) {
+  const intro = target.locator('.intro-screen')
+  if ((await intro.count()) === 0) return
+  await intro.getByRole('button', { name: /Empezar|Volver al juego/ }).click()
+  await target.waitForTimeout(250)
+}
+
 await mkdir(OUT, { recursive: true })
 await page.goto(URL, { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
+if ((await page.locator('.intro-screen').count()) !== 1) {
+  throw new Error('No apareció la presentación inicial')
+}
+const introText = (await page.locator('.intro-screen').innerText()).toLowerCase()
+if (!introText.includes('objetivo') || !introText.includes('era 0')) {
+  throw new Error(`La presentación no explica el objetivo: ${introText}`)
+}
+await page.screenshot({ path: `${OUT}/00-intro.png` })
+await dismissIntro(page)
 await page.screenshot({ path: `${OUT}/01-inicio.png` })
 
 const canvas = page.locator('canvas.board')
@@ -370,6 +386,10 @@ await page.getByRole('button', { name: 'Datos', exact: true }).click()
 await page.waitForTimeout(200)
 await page.getByRole('button', { name: 'Borrar datos' }).click()
 await page.waitForTimeout(400)
+if ((await page.locator('.intro-screen').count()) !== 1) {
+  throw new Error('Borrar datos no volvió a mostrar la presentación')
+}
+await dismissIntro(page)
 const clearedPanel = await page.locator('.challenge').innerText()
 if (!clearedPanel.toLowerCase().includes('primer contacto')) {
   throw new Error(`Borrar datos no reinició la partida: ${clearedPanel}`)
@@ -384,6 +404,7 @@ tablet.on('console', (msg) => {
 tablet.on('pageerror', (err) => errors.push(String(err)))
 await tablet.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
 await tablet.waitForTimeout(600)
+await dismissIntro(tablet)
 
 const order = await tablet.evaluate(() => {
   const top = (selector) => {
@@ -469,6 +490,7 @@ await phone.addInitScript(() => {
 })
 await phone.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
 await phone.waitForTimeout(500)
+await dismissIntro(phone)
 if ((await phone.locator('canvas.board').count()) !== 1) {
   throw new Error('El teléfono no montó el juego')
 }

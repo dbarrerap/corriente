@@ -69,6 +69,8 @@ import ChallengePanel from './ui/ChallengePanel'
 import WorkshopPanel from './ui/WorkshopPanel'
 import PrestigeModal from './ui/PrestigeModal'
 import SuccessModal from './ui/SuccessModal'
+import IntroSplash from './ui/IntroSplash'
+import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
 
 const DT = 1 / 120
@@ -168,6 +170,8 @@ const HOTKEYS: Record<string, Tool> = {
 export default function App() {
   const [boot] = useState(loadBoot)
   const [initialStudy] = useState<StudyRecord>(() => initStudy())
+  const [introOpen, setIntroOpen] = useState(() => !introHasBeenSeen())
+  const [introFirstTime, setIntroFirstTime] = useState(introOpen)
   const [engine] = useState(() => {
     const e = new Engine()
     if (boot.mode === 'workshop') e.setBoard(sanitizeBoard(boot.workshop.board))
@@ -247,6 +251,16 @@ export default function App() {
     },
     [],
   )
+
+  const openIntro = useCallback(() => {
+    setIntroFirstTime(false)
+    setIntroOpen(true)
+  }, [])
+
+  const closeIntro = useCallback(() => {
+    markIntroSeen()
+    setIntroOpen(false)
+  }, [])
 
   /** Guarda el taller completo, con el tablero que hay ahora mismo en el motor. */  const commitWorkshop = useCallback(
     (next: WorkshopState) => {
@@ -354,12 +368,23 @@ export default function App() {
   // El primer intento se abre una sola vez, aunque StrictMode monte dos veces.
   // Si el tablero viene restaurado, no se abre intento hasta la primera edición.
   useEffect(() => {
+    if (introOpen) return
     if (initialAttemptRef.current) return
     if (boot.mode !== 'challenges') return
     initialAttemptRef.current = true
     if (boot.challengeBoard) return
     startAttemptFor(CHALLENGES[boot.index].id, boot.index)
-  }, [boot.challengeBoard, boot.index, boot.mode, startAttemptFor])
+  }, [boot.challengeBoard, boot.index, boot.mode, introOpen, startAttemptFor])
+
+  // Si la presentación se cierra tras un reinicio, el intento empieza entonces,
+  // no mientras el jugador está leyendo la introducción.
+  useEffect(() => {
+    if (introOpen) return
+    if (!initialAttemptRef.current) return
+    if (modeRef.current !== 'challenges') return
+    if (attemptRef.current.id) return
+    ensureAttemptForCurrent()
+  }, [introOpen, ensureAttemptForCurrent])
 
   // Consolida el modo de arranque (incluidos los atajos de QA) en el taller.
   useEffect(() => {
@@ -413,7 +438,7 @@ export default function App() {
   const goTo = useCallback(
     (
       next: number,
-      options: { restart?: boolean; saveCurrent?: boolean } = {},
+      options: { restart?: boolean; saveCurrent?: boolean; startAttempt?: boolean } = {},
     ) => {
       const clamped = Math.max(0, Math.min(CHALLENGES.length - 1, next))
       const restart = options.restart === true
@@ -459,7 +484,7 @@ export default function App() {
       saveProgress(progressStoreRef.current)
       if (saved) {
         flash('Tablero restaurado. Pulsa Reiniciar para empezar de cero.')
-      } else {
+      } else if (options.startAttempt !== false) {
         startAttemptFor(target.id, clamped)
       }
       force()
@@ -896,6 +921,15 @@ export default function App() {
             </span>
           </div>
         )}
+        <button
+          type="button"
+          className="btn btn-ghost intro-help"
+          aria-label="Cómo jugar"
+          title="Cómo jugar"
+          onClick={openIntro}
+        >
+          ?
+        </button>
         <button type="button" className="btn btn-ghost" onClick={() => setDataOpen(true)}>
           Datos
         </button>
@@ -1129,8 +1163,11 @@ export default function App() {
           setUnlocked(0)
           setDataOpen(false)
           setSuccessOpen(false)
+          resetIntro()
+          setIntroFirstTime(true)
+          setIntroOpen(true)
           challengeDirtyRef.current = false
-          goTo(0, { restart: true, saveCurrent: false })
+          goTo(0, { restart: true, saveCurrent: false, startAttempt: false })
         }}
       />
 
@@ -1162,6 +1199,8 @@ export default function App() {
         patents={workshop.patents}
         onClose={() => setPrestigeOpen(false)}
       />
+
+      <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
     </div>
   )
 }

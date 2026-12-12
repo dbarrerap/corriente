@@ -20,6 +20,11 @@ page.on('pageerror', (err) => errors.push(String(err)))
 
 await page.goto(URL, { waitUntil: 'networkidle' })
 await page.waitForTimeout(400)
+if ((await page.locator('.intro-screen').count()) !== 1) {
+  throw new Error('No apareció la presentación inicial en producción')
+}
+await page.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
+await page.waitForTimeout(250)
 const title = await page.locator('.challenge h2').innerText()
 if (title.trim() !== 'Primer contacto') throw new Error(`Título inesperado: ${title}`)
 
@@ -117,6 +122,11 @@ phone.on('console', (msg) => {
 phone.on('pageerror', (err) => errors.push(String(err)))
 await phone.goto(URL, { waitUntil: 'networkidle' })
 await phone.waitForTimeout(400)
+if ((await phone.locator('.intro-screen').count()) !== 1) {
+  throw new Error('El teléfono no ve la presentación inicial')
+}
+await phone.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
+await phone.waitForTimeout(250)
 if ((await phone.locator('canvas.board').count()) !== 1) {
   throw new Error('El teléfono no monta el juego en producción')
 }
