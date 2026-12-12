@@ -58,7 +58,6 @@ export default function Palette({
         >
           <span className="panel-title">Componentes</span>
           <span className="panel-toggle-meta">{collapsed ? LABEL[tool] : ''}</span>
-          <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
         </button>
       ) : (
         <div className="panel-title">Componentes</div>

@@ -61,9 +61,10 @@ rota**. No hay vista previa. Para accionar un interruptor hay que elegir **Selec
 cualquier herramienta de componente solo coloca, rota o selecciona. La pila ya no cambia
 automáticamente a Cable al colocarla.
 
-En móvil, el panel de reto/taller y la paleta son colapsables. El reto arranca abierto, el
-taller y la paleta cerrados, y el inspector queda siempre expandido; el estado de los paneles
-dura solo la sesión. En escritorio y tablet no hay paneles colapsables.
+En móvil, el panel de reto/taller y la paleta son colapsables: **toca el título del panel**
+para expandirlo o colapsarlo. El reto arranca abierto, el taller y la paleta cerrados, y el
+inspector queda siempre expandido; el estado dura solo la sesión. Los componentes se colocan
+entre las instrucciones y el tablero. En escritorio y tablet no hay paneles colapsables.
 
 En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y

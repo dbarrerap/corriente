@@ -416,17 +416,43 @@ if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
 if ((await phone.locator('.workshop.is-collapsed').count()) !== 1) {
   throw new Error('El taller no arranca colapsado en el teléfono')
 }
-if ((await phone.locator('.panel-toggle').count()) < 2) {
-  throw new Error('Faltan los tiradores de panel en el teléfono')
+if ((await phone.locator('.palette .panel-toggle').count()) !== 1) {
+  throw new Error('La paleta no tiene su título como toggle')
 }
-await phone.locator('.workshop .panel-toggle').click()
-if ((await phone.locator('.workshop.is-collapsed').count()) !== 0) {
-  throw new Error('El taller no se expandió en el teléfono')
+if ((await phone.locator('.workshop .panel-title-toggle').count()) !== 1) {
+  throw new Error('El taller no tiene su título como toggle')
 }
-await phone.locator('.workshop .panel-toggle').click()
 if ((await phone.locator('.inspector .panel-toggle').count()) !== 0) {
   throw new Error('El inspector no debe colapsarse')
 }
+
+const phoneOrder = await phone.evaluate(() => {
+  const top = (selector) => {
+    const element = document.querySelector(selector)
+    return element ? element.getBoundingClientRect().top + window.scrollY : null
+  }
+  return {
+    workshop: top('.workshop'),
+    palette: top('.palette'),
+    stage: top('.stage'),
+    inspector: top('.inspector'),
+  }
+})
+if (
+  phoneOrder.workshop == null ||
+  phoneOrder.palette == null ||
+  phoneOrder.stage == null ||
+  phoneOrder.inspector == null ||
+  !(phoneOrder.workshop < phoneOrder.palette && phoneOrder.palette < phoneOrder.stage && phoneOrder.stage < phoneOrder.inspector)
+) {
+  throw new Error(`El orden móvil no es taller, componentes, tablero, inspector: ${JSON.stringify(phoneOrder)}`)
+}
+
+await phone.locator('.workshop .panel-title-toggle').click()
+if ((await phone.locator('.workshop.is-collapsed').count()) !== 0) {
+  throw new Error('El taller no se expandió en el teléfono')
+}
+await phone.locator('.workshop .panel-title-toggle').click()
 
 await phone.locator('.palette .panel-toggle').click()
 if ((await phone.locator('.palette.is-collapsed').count()) !== 0) {

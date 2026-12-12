@@ -62,18 +62,22 @@ export default function WorkshopPanel({
   return (
     <section className={`panel workshop ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="challenge-head">
-        <span className="challenge-index">Taller</span>
-        <span className="chip">{workshop.patents} patente{workshop.patents === 1 ? '' : 's'}</span>
-        {collapsible && (
+        {collapsible ? (
           <button
             type="button"
-            className="panel-toggle panel-toggle-compact"
+            className="panel-title-toggle workshop-title-toggle"
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Expandir taller' : 'Colapsar taller'}
             onClick={onToggle}
           >
-            <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
+            <span className="challenge-index">Taller</span>
+            <span className="chip">{workshop.patents} patente{workshop.patents === 1 ? '' : 's'}</span>
           </button>
+        ) : (
+          <>
+            <span className="challenge-index">Taller</span>
+            <span className="chip">{workshop.patents} patente{workshop.patents === 1 ? '' : 's'}</span>
+          </>
         )}
       </div>
 

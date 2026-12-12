@@ -747,7 +747,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${isPhone ? 'is-phone' : ''}`}>
       <header className="topbar">
         <div className="brand">
           CORRIENTE<span className="brand-dot">_</span>

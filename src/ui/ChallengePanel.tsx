@@ -48,7 +48,20 @@ export default function ChallengePanel({
   return (
     <section className={`panel challenge ${success ? 'is-success' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="challenge-head">
-        <span className="challenge-index">Reto {String(index + 1).padStart(2, '0')}</span>
+        <div className="challenge-head-main">
+          <span className="challenge-index">Reto {String(index + 1).padStart(2, '0')}</span>
+          <h2>{challenge.title}</h2>
+          <p className="tagline">{challenge.tagline}</p>
+          {collapsible && (
+            <button
+              type="button"
+              className="panel-title-hit"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Expandir reto' : 'Colapsar reto'}
+              onClick={onToggle}
+            />
+          )}
+        </div>
         <div className="challenge-dots">
           {Array.from({ length: total }, (_, i) => (
             <button
@@ -61,21 +74,7 @@ export default function ChallengePanel({
             />
           ))}
         </div>
-        {collapsible && (
-          <button
-            type="button"
-            className="panel-toggle panel-toggle-compact"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Expandir reto' : 'Colapsar reto'}
-            onClick={onToggle}
-          >
-            <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
-          </button>
-        )}
       </div>
-
-      <h2>{challenge.title}</h2>
-      <p className="tagline">{challenge.tagline}</p>
       {!collapsed && (
         <>
       <p className="brief">{challenge.brief}</p>

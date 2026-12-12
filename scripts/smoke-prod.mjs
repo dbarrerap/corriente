@@ -120,8 +120,11 @@ if ((await phone.locator('canvas.board').count()) !== 1) {
 if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
   throw new Error('La paleta no arranca colapsada en producción')
 }
-if ((await phone.locator('.panel-toggle').count()) < 2) {
-  throw new Error('Faltan los paneles colapsables en producción')
+if ((await phone.locator('.palette .panel-toggle').count()) !== 1) {
+  throw new Error('Falta el título colapsable de la paleta en producción')
+}
+if ((await phone.locator('.challenge .panel-title-hit').count()) !== 1) {
+  throw new Error('Falta el título colapsable del reto en producción')
 }
 await phoneContext.close()
 
