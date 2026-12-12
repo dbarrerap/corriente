@@ -5,11 +5,13 @@
  *   npm run dev
  *   node scripts/e2e.mjs
  */
-import { chromium } from 'playwright'
+import { chromium, devices } from 'playwright'
 import { mkdir, readFile } from 'node:fs/promises'
 
 const URL = process.env.URL ?? 'http://127.0.0.1:5173/'
 const OUT = '.screenshots'
+const BOARD_W = 15
+const BOARD_H = 15
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -29,8 +31,8 @@ const box = await canvas.boundingBox()
 if (!box) throw new Error('No se encontró el tablero')
 
 const cell = (x, y) => ({
-  x: box.x + ((x + 0.5) * box.width) / 26,
-  y: box.y + ((y + 0.5) * box.height) / 15,
+  x: box.x + ((x + 0.5) * box.width) / BOARD_W,
+  y: box.y + ((y + 0.5) * box.height) / BOARD_H,
 })
 
 const tool = (name) => page.getByRole('button', { name: new RegExp(name) }).click()
@@ -54,15 +56,15 @@ async function drag(from, to) {
 }
 
 async function buildLoop(component) {
-  await place('Pila', 4, 7)
+  await place('Pila', 4, 4)
   if (component) await place(component.name, component.x, component.y)
-  await place('Lámpara', 10, 7)
+  await place('Lámpara', 10, 4)
   await tool('Cable')
-  await drag([5, 7], [9, 7])
-  await drag([11, 7], [12, 7])
-  await drag([12, 7], [12, 10])
-  await drag([12, 10], [3, 10])
-  await drag([3, 10], [3, 7])
+  await drag([5, 4], [9, 4])
+  await drag([11, 4], [12, 4])
+  await drag([12, 4], [12, 7])
+  await drag([12, 7], [3, 7])
+  await drag([3, 7], [3, 4])
 }
 
 // Reto 1: el circuito directo enciende la lámpara y se completa al instante.
@@ -76,9 +78,9 @@ await page.getByRole('button', { name: /Siguiente reto/ }).click()
 await page.waitForTimeout(300)
 
 // Reto 2: 20 Ω en serie mantienen la lámpara sana.
-await buildLoop({ name: 'Resistencia', x: 7, y: 7 })
+await buildLoop({ name: 'Resistencia', x: 7, y: 4 })
 await tool('Seleccionar')
-await page.mouse.click(cell(7, 7).x, cell(7, 7).y)
+await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
 await page.getByRole('button', { name: '20Ω', exact: true }).click()
 await page.mouse.move(720, 40)
 await page.waitForTimeout(1500)
@@ -91,7 +93,7 @@ if (!(amps > 0.28 && amps < 0.32)) {
 }
 
 await tool('Seleccionar')
-await page.mouse.click(cell(10, 7).x, cell(10, 7).y)
+await page.mouse.click(cell(10, 4).x, cell(10, 4).y)
 const inspector = (await page.locator('.inspector').innerText()).toLowerCase()
 if (!inspector.includes('lámpara')) throw new Error('El inspector no muestra la lámpara')
 if (!inspector.includes('brillo')) throw new Error('El inspector no muestra el brillo')
@@ -107,9 +109,9 @@ await page.waitForTimeout(250)
 const workshopIntro = await page.locator('.workshop').innerText()
 if (!/taller/i.test(workshopIntro)) throw new Error('El taller no se abrió')
 
-await buildLoop({ name: 'Resistencia', x: 7, y: 7 })
+await buildLoop({ name: 'Resistencia', x: 7, y: 4 })
 await tool('Seleccionar')
-await page.mouse.click(cell(7, 7).x, cell(7, 7).y)
+await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
 await page.getByRole('button', { name: '20Ω', exact: true }).click()
 await page.mouse.move(720, 40)
 await page.waitForTimeout(1500)
@@ -207,23 +209,23 @@ async function presetResistor(x, y, value) {
   await page.getByRole('button', { name: value, exact: true }).click()
 }
 
-await place('Pila', 4, 7)
-await place('Resistencia', 7, 7)
-await presetResistor(7, 7, '100Ω')
-await place('Resistencia', 10, 7)
-await presetResistor(10, 7, '220Ω')
+await place('Pila', 4, 4)
+await place('Resistencia', 7, 4)
+await presetResistor(7, 4, '100Ω')
+await place('Resistencia', 10, 4)
+await presetResistor(10, 4, '220Ω')
 await tool('Cable')
-await drag([5, 7], [6, 7])
-await drag([8, 7], [9, 7])
-await drag([11, 7], [12, 7])
-await drag([12, 7], [12, 10])
-await drag([12, 10], [3, 10])
-await drag([3, 10], [3, 7])
+await drag([5, 4], [6, 4])
+await drag([8, 4], [9, 4])
+await drag([11, 4], [12, 4])
+await drag([12, 4], [12, 7])
+await drag([12, 7], [3, 7])
+await drag([3, 7], [3, 4])
 await page.mouse.move(720, 40)
 await page.waitForTimeout(400)
 
 await tool('Sonda')
-await page.mouse.click(cell(9, 7).x, cell(9, 7).y)
+await page.mouse.click(cell(9, 4).x, cell(9, 4).y)
 await page.waitForTimeout(1500)
 
 const probeRow = await page.locator('.probe-readout').innerText()
@@ -311,22 +313,17 @@ if (!clearedPanel.toLowerCase().includes('primer contacto')) {
   throw new Error(`Borrar datos no reinició la partida: ${clearedPanel}`)
 }
 
-// Móvil: orden de lectura, zoom táctil y colocación con vista previa.
-const mobileContext = await browser.newContext({
-  viewport: { width: 390, height: 844 },
-  deviceScaleFactor: 2,
-  isMobile: true,
-  hasTouch: true,
-})
-const mobile = await mobileContext.newPage()
-mobile.on('console', (msg) => {
+// Tablet: orden de lectura, zoom y colocación directa con rotación al segundo toque.
+const tabletContext = await browser.newContext({ ...devices['iPad Pro 11'] })
+const tablet = await tabletContext.newPage()
+tablet.on('console', (msg) => {
   if (msg.type() === 'error') errors.push(msg.text())
 })
-mobile.on('pageerror', (err) => errors.push(String(err)))
-await mobile.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
-await mobile.waitForTimeout(600)
+tablet.on('pageerror', (err) => errors.push(String(err)))
+await tablet.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
+await tablet.waitForTimeout(600)
 
-const order = await mobile.evaluate(() => {
+const order = await tablet.evaluate(() => {
   const top = (selector) => {
     const element = document.querySelector(selector)
     return element ? element.getBoundingClientRect().top + window.scrollY : null
@@ -345,49 +342,160 @@ if (
   order.inspector == null ||
   !(order.workshop < order.stage && order.stage < order.palette && order.palette < order.inspector)
 ) {
-  throw new Error(`El orden móvil no es instrucciones, tablero, piezas, inspector: ${JSON.stringify(order)}`)
+  throw new Error(`El orden en tablet no es instrucciones, tablero, piezas, inspector: ${JSON.stringify(order)}`)
 }
-if ((await mobile.locator('.rotate-hint').count()) !== 1) {
-  throw new Error('No aparece el aviso de orientación en móvil')
+if ((await tablet.locator('.rotate-hint').count()) !== 1) {
+  throw new Error('No aparece el aviso de orientación en tablet')
 }
-if ((await mobile.locator('.board-tools-value').innerText()).trim() !== '2×') {
-  throw new Error('El tablero móvil no arranca con zoom táctil')
+if ((await tablet.locator('.board-tools-value').innerText()).trim() !== '1×') {
+  throw new Error('El tablero en tablet no arranca a 1×')
+}
+if ((await tablet.locator('.panel-toggle').count()) !== 0) {
+  throw new Error('La tablet no debería tener paneles colapsables')
 }
 
-await mobile.getByRole('button', { name: 'Lámpara', exact: true }).click()
-const mobileFrame = mobile.locator('.board-scroll')
-await mobileFrame.scrollIntoViewIfNeeded()
-await mobile.waitForTimeout(250)
-const mobileBox = await mobileFrame.boundingBox()
-if (!mobileBox) throw new Error('El tablero móvil no tiene caja visible')
-await mobile.touchscreen.tap(
-  mobileBox.x + mobileBox.width / 2,
-  mobileBox.y + mobileBox.height / 2,
-)
-await mobile.waitForTimeout(200)
-if ((await mobile.locator('.place-preview').count()) !== 1) {
-  throw new Error('El toque no abrió la vista previa de colocación')
+await tablet.getByRole('button', { name: 'Lámpara', exact: true }).click()
+const tabletFrame = tablet.locator('.board-scroll')
+await tabletFrame.scrollIntoViewIfNeeded()
+await tablet.waitForTimeout(250)
+const tapTabletCell = async (x, y) => {
+  const box = await tablet.locator('canvas.board').boundingBox()
+  if (!box) throw new Error('El tablero en tablet no tiene caja visible')
+  await tablet.touchscreen.tap(
+    box.x + ((x + 0.5) * box.width) / BOARD_W,
+    box.y + ((y + 0.5) * box.height) / BOARD_H,
+  )
 }
-const previewLabel = await mobile.locator('.place-preview-label').innerText()
-if (!/lámpara/i.test(previewLabel)) {
-  throw new Error(`La vista previa muestra otra pieza: ${previewLabel}`)
+const tabletCell = async (x, y) => {
+  return tablet.evaluate(({ x, y }) => {
+    const raw = localStorage.getItem('corriente.workshop.v1')
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    return data.board?.cells?.[y * data.board.w + x] ?? null
+  }, { x, y })
 }
-await mobile.getByRole('button', { name: 'Girar', exact: true }).click()
-await mobile.getByRole('button', { name: 'Colocar', exact: true }).click()
-await mobile.waitForTimeout(400)
-const mobileCells = await mobile.evaluate(() => {
-  const raw = localStorage.getItem('corriente.workshop.v1')
-  if (!raw) return []
-  const data = JSON.parse(raw)
-  return (data.board?.cells ?? [])
-    .filter(Boolean)
-    .map((entry) => ({ kind: entry.kind, rot: entry.rot }))
+await tapTabletCell(7, 7)
+await tablet.waitForTimeout(1900)
+const placedOnTablet = await tabletCell(7, 7)
+if (placedOnTablet?.kind !== 'lamp' || placedOnTablet?.rot !== 0) {
+  throw new Error(`La tablet no colocó la lámpara al primer toque: ${JSON.stringify(placedOnTablet)}`)
+}
+await tapTabletCell(7, 7)
+await tablet.waitForTimeout(1900)
+const rotatedOnTablet = await tabletCell(7, 7)
+if (rotatedOnTablet?.kind !== 'lamp' || rotatedOnTablet?.rot !== 1) {
+  throw new Error(`El segundo toque no rotó la lámpara: ${JSON.stringify(rotatedOnTablet)}`)
+}
+if ((await tablet.locator('.place-preview').count()) !== 0) {
+  throw new Error('La vista previa táctil debería haber desaparecido')
+}
+await tablet.screenshot({ path: `${OUT}/16-tablet-tactil.png`, fullPage: true })
+await tabletContext.close()
+
+// Teléfono: sin gate, paneles colapsables solo en móvil y colocación directa.
+const phoneContext = await browser.newContext({ ...devices['iPhone 13'] })
+const phone = await phoneContext.newPage()
+phone.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
 })
-if (!mobileCells.some((entry) => entry.kind === 'lamp' && entry.rot === 1)) {
-  throw new Error(`La colocación táctil no guardó la orientación: ${JSON.stringify(mobileCells)}`)
+phone.on('pageerror', (err) => errors.push(String(err)))
+await phone.addInitScript(() => {
+  localStorage.setItem(
+    'corriente.progress.v1',
+    JSON.stringify({ version: 1, unlocked: 5, lastIndex: 0, best: {} }),
+  )
+})
+await phone.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
+await phone.waitForTimeout(500)
+if ((await phone.locator('canvas.board').count()) !== 1) {
+  throw new Error('El teléfono no montó el juego')
 }
-await mobile.screenshot({ path: `${OUT}/16-movil-tactil.png`, fullPage: true })
-await mobileContext.close()
+if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
+  throw new Error('La paleta no arranca colapsada en el teléfono')
+}
+if ((await phone.locator('.workshop.is-collapsed').count()) !== 1) {
+  throw new Error('El taller no arranca colapsado en el teléfono')
+}
+if ((await phone.locator('.panel-toggle').count()) < 2) {
+  throw new Error('Faltan los tiradores de panel en el teléfono')
+}
+await phone.locator('.workshop .panel-toggle').click()
+if ((await phone.locator('.workshop.is-collapsed').count()) !== 0) {
+  throw new Error('El taller no se expandió en el teléfono')
+}
+await phone.locator('.workshop .panel-toggle').click()
+if ((await phone.locator('.inspector .panel-toggle').count()) !== 0) {
+  throw new Error('El inspector no debe colapsarse')
+}
+
+await phone.locator('.palette .panel-toggle').click()
+if ((await phone.locator('.palette.is-collapsed').count()) !== 0) {
+  throw new Error('La paleta no se expandió')
+}
+await phone.getByRole('button', { name: 'Lámpara', exact: true }).click()
+if ((await phone.locator('.palette.is-collapsed').count()) !== 0) {
+  throw new Error('La paleta se cerró al elegir una herramienta')
+}
+
+const phoneCell = async (x, y) => {
+  return phone.evaluate(({ x, y }) => {
+    const raw = localStorage.getItem('corriente.workshop.v1')
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    return data.board?.cells?.[y * data.board.w + x] ?? null
+  }, { x, y })
+}
+const tapPhoneCell = async (x, y) => {
+  await phone.locator('.board-scroll').scrollIntoViewIfNeeded()
+  await phone.locator('.board-scroll').evaluate((el) => {
+    el.scrollLeft = 0
+    el.scrollTop = 0
+  })
+  const box = await phone.locator('canvas.board').boundingBox()
+  if (!box) throw new Error('El tablero del teléfono no tiene caja visible')
+  await phone.touchscreen.tap(
+    box.x + ((x + 0.5) * box.width) / BOARD_W,
+    box.y + ((y + 0.5) * box.height) / BOARD_H,
+  )
+}
+await tapPhoneCell(2, 2)
+await phone.waitForTimeout(1900)
+const phoneLamp = await phoneCell(2, 2)
+if (phoneLamp?.kind !== 'lamp' || phoneLamp?.rot !== 0) {
+  throw new Error(`El teléfono no colocó la lámpara al toque: ${JSON.stringify(phoneLamp)}`)
+}
+await tapPhoneCell(2, 2)
+await phone.waitForTimeout(1900)
+const phoneLampRotated = await phoneCell(2, 2)
+if (phoneLampRotated?.kind !== 'lamp' || phoneLampRotated?.rot !== 1) {
+  throw new Error(`El segundo toque no rotó la lámpara en el teléfono: ${JSON.stringify(phoneLampRotated)}`)
+}
+
+// Interruptor: Interruptor rota, Seleccionar abre/cierra.
+await phone.getByRole('button', { name: 'Interruptor', exact: true }).click()
+await tapPhoneCell(4, 2)
+await phone.waitForTimeout(1900)
+let phoneSwitch = await phoneCell(4, 2)
+if (phoneSwitch?.kind !== 'switch' || phoneSwitch?.closed !== true) {
+  throw new Error(`El interruptor no se colocó cerrado: ${JSON.stringify(phoneSwitch)}`)
+}
+const switchRot = phoneSwitch.rot
+await phone.getByRole('button', { name: 'Seleccionar', exact: true }).click()
+await tapPhoneCell(4, 2)
+await phone.waitForTimeout(1900)
+phoneSwitch = await phoneCell(4, 2)
+if (phoneSwitch?.closed !== false || phoneSwitch?.rot !== switchRot) {
+  throw new Error(`Seleccionar no abrió el interruptor sin rotarlo: ${JSON.stringify(phoneSwitch)}`)
+}
+await phone.getByRole('button', { name: 'Interruptor', exact: true }).click()
+await tapPhoneCell(4, 2)
+await phone.waitForTimeout(1900)
+phoneSwitch = await phoneCell(4, 2)
+if (phoneSwitch?.rot === switchRot || phoneSwitch?.closed !== false) {
+  throw new Error(`Interruptor no rotó sin accionar: ${JSON.stringify(phoneSwitch)}`)
+}
+await phone.screenshot({ path: `${OUT}/19-movil.png`, fullPage: true })
+await phoneContext.close()
 
 await browser.close()
 
@@ -395,4 +503,6 @@ if (errors.length) {
   console.error('Errores de consola:\n' + errors.join('\n'))
   process.exit(1)
 }
-console.log('OK: retos, taller, patente, móvil, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.')
+console.log(
+  'OK: retos, taller, patente, tablet, móvil, paneles colapsables, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
+)

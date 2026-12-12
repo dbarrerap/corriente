@@ -4,20 +4,16 @@ import type { Engine } from '../sim/engine'
 import { connectedSides } from '../sim/netlist'
 import type { Cell } from '../sim/types'
 
-const CELL = 34
+/**
+ * Lado de celda en píxeles CSS. La rejilla es 15×15, así que 50 px dan un
+ * tablero de 750×750. En escritorio se limita por la altura disponible.
+ */
+export const CELL = 50
 const C = CELL
-
-export interface PendingPlacement {
-  x: number
-  y: number
-  kind: 'battery' | 'lamp' | 'resistor' | 'switch'
-  rot: 0 | 1
-}
 
 interface Props {
   engine: Engine
   selected: { x: number; y: number } | null
-  pending: PendingPlacement | null
   coarse: boolean
   onCellDown: (x: number, y: number, button: number) => void
   onCellTap: (x: number, y: number) => void
@@ -40,7 +36,6 @@ const COLORS = {
 export default function BoardCanvas({
   engine,
   selected,
-  pending,
   coarse,
   onCellDown,
   onCellTap,
@@ -55,7 +50,6 @@ export default function BoardCanvas({
   const propsRef = useRef({
     engine,
     selected,
-    pending,
     coarse,
     onCellDown,
     onCellTap,
@@ -65,7 +59,6 @@ export default function BoardCanvas({
   propsRef.current = {
     engine,
     selected,
-    pending,
     coarse,
     onCellDown,
     onCellTap,
@@ -180,36 +173,6 @@ export default function BoardCanvas({
         }
       }
 
-      // Vista previa de la pieza que se va a colocar en táctil.
-      const placement = propsRef.current.pending
-      if (placement) {
-        ctx.save()
-        ctx.setLineDash([5, 4])
-        ctx.strokeStyle = 'rgba(125, 255, 178, 0.75)'
-        ctx.lineWidth = 2
-        roundRect(
-          ctx,
-          placement.x * C + 2,
-          placement.y * C + 2,
-          C - 4,
-          C - 4,
-          5,
-        )
-        ctx.stroke()
-        ctx.restore()
-        ctx.save()
-        ctx.globalAlpha = 0.62
-        drawComponent(
-          ctx,
-          { kind: placement.kind, rot: placement.rot } as Cell,
-          placement.x,
-          placement.y,
-          0,
-          0,
-        )
-        ctx.restore()
-      }
-
       // Selección y hover.
       const p2 = propsRef.current
       if (p2.selected) strokeCell(ctx, p2.selected.x, p2.selected.y, COLORS.amber, 2)
@@ -298,7 +261,7 @@ export default function BoardCanvas({
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [engine])
+  }, [engine, engine.board.w, engine.board.h])
 
   const toCell = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
@@ -526,7 +489,7 @@ function drawComponent(
   }
 
   // Terminales visibles y marca de orientación (pin 1). Al rotar, la marca y
-  // los bornes giran con la pieza: en móvil se distingue horizontal de vertical.
+  // los bornes giran con la pieza: en tablet se distingue horizontal de vertical.
   ctx.shadowBlur = 0
   ctx.fillStyle = COLORS.symbolDim
   ctx.beginPath()

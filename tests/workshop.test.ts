@@ -23,6 +23,7 @@ import {
 } from '../src/game/workshop'
 import { emptyBoard, setCellAt } from '../src/sim/types'
 import type { Snapshot } from '../src/sim/types'
+import { BOARD_H, BOARD_W } from '../src/sim/engine'
 
 function snapshotWithPowers(powers: Record<number, number>, size = 16): Snapshot {
   const readouts = new Array(size).fill(null)
@@ -240,6 +241,35 @@ describe('taller incremental', () => {
     const clean = sanitizeBoard(invalid)
     expect(clean.cells).toHaveLength(clean.w * clean.h)
     expect(clean.probe).toBeNull()
+  })
+
+  it('migra un tablero antiguo 26×15 al 15×15 trasladando el circuito', () => {
+    let old = emptyBoard(26, 15)
+    old = setCellAt(old, 3, 10, { kind: 'wire', rot: 0 })
+    old = setCellAt(old, 4, 10, { kind: 'lamp', rot: 0 })
+    const withProbe = { ...old, probe: 10 * 26 + 3 }
+
+    const clean = sanitizeBoard(withProbe)
+
+    expect(clean.w).toBe(BOARD_W)
+    expect(clean.h).toBe(BOARD_H)
+    // El contenido cabe sin desplazarse y no pierde la conexión.
+    expect(clean.cells[10 * BOARD_W + 3]).toMatchObject({ kind: 'wire' })
+    expect(clean.cells[10 * BOARD_W + 4]).toMatchObject({ kind: 'lamp' })
+    expect(clean.probe).toBe(10 * BOARD_W + 3)
+  })
+
+  it('migra un tablero 17×10 al 15×15 sin tocar el contenido', () => {
+    let old = emptyBoard(17, 10)
+    old = setCellAt(old, 3, 7, { kind: 'wire', rot: 0 })
+    old = setCellAt(old, 4, 7, { kind: 'resistor', rot: 0, value: 20 })
+
+    const clean = sanitizeBoard(old)
+
+    expect(clean.w).toBe(BOARD_W)
+    expect(clean.h).toBe(BOARD_H)
+    expect(clean.cells[7 * BOARD_W + 3]).toMatchObject({ kind: 'wire' })
+    expect(clean.cells[7 * BOARD_W + 4]).toMatchObject({ kind: 'resistor', value: 20 })
   })
 
   it('recorta niveles fuera de rango al cargar', () => {

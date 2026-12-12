@@ -9,7 +9,7 @@
  * apagas, no produce. Las mejoras multiplican esa base, nunca la sustituyen.
  */
 
-import { LAMP_P_RATED, makeBoard } from '../sim/engine'
+import { BOARD_H, BOARD_W, LAMP_P_RATED, makeBoard } from '../sim/engine'
 import type { Board, Cell, Snapshot } from '../sim/types'
 
 export const WORKSHOP_VERSION = 1
@@ -114,7 +114,56 @@ export function sanitizeBoard(board: Board | null | undefined): Board {
     probe = null
   }
 
-  return { w: board.w, h: board.h, cells, probe }
+  // Tableros guardados con rejillas antiguas (26×15 o 17×10): si el circuito
+  // cabe, se traslada al nuevo 15×15 sin perder componentes ni la sonda. Si no cabe,
+  // se conserva el tablero original para no recortar el circuito del jugador.
+  if (board.w <= BOARD_W && board.h <= BOARD_H) {
+    return { w: board.w, h: board.h, cells, probe }
+  }
+
+  let minX = board.w
+  let minY = board.h
+  let maxX = -1
+  let maxY = -1
+  for (let y = 0; y < board.h; y++) {
+    for (let x = 0; x < board.w; x++) {
+      if (!cells[y * board.w + x]) continue
+      if (x < minX) minX = x
+      if (y < minY) minY = y
+      if (x > maxX) maxX = x
+      if (y > maxY) maxY = y
+    }
+  }
+
+  const empty = maxX < 0
+  const fits = empty || (maxX - minX + 1 <= BOARD_W && maxY - minY + 1 <= BOARD_H)
+  if (!fits) return { w: board.w, h: board.h, cells, probe }
+
+  const ox = empty ? 0 : Math.max(0, maxX - BOARD_W + 1)
+  const oy = empty ? 0 : Math.max(0, maxY - BOARD_H + 1)
+  const fitted: (Cell | null)[] = new Array(BOARD_W * BOARD_H).fill(null)
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const cell = cells[y * board.w + x]
+      if (!cell) continue
+      const nx = x - ox
+      const ny = y - oy
+      if (nx < 0 || ny < 0 || nx >= BOARD_W || ny >= BOARD_H) continue
+      fitted[ny * BOARD_W + nx] = cell
+    }
+  }
+
+  let fittedProbe: number | null = null
+  if (probe != null) {
+    const nx = (probe % board.w) - ox
+    const ny = Math.floor(probe / board.w) - oy
+    if (nx >= 0 && ny >= 0 && nx < BOARD_W && ny < BOARD_H) {
+      const index = ny * BOARD_W + nx
+      if (fitted[index]?.kind === 'wire') fittedProbe = index
+    }
+  }
+
+  return { w: BOARD_W, h: BOARD_H, cells: fitted, probe: fittedProbe }
 }
 
 export function createWorkshop(board: Board = makeBoard(), mode: WorkshopMode = 'challenges'): WorkshopState {

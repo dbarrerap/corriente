@@ -140,6 +140,44 @@ button {
   margin-bottom: 10px;
 }
 
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-toggle .panel-title {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.panel-toggle-meta {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+
+.panel-toggle-chevron {
+  font-size: 14px;
+  color: var(--green-dim);
+}
+
+.panel-toggle-compact {
+  width: auto;
+  min-height: 32px;
+  margin-left: 8px;
+}
+
 .chip {
   font-size: 9px;
   letter-spacing: 0.1em;
@@ -258,7 +296,7 @@ button {
 }
 
 .board-scale {
-  min-width: 100%;
+  margin-inline: auto;
   transition: width 0.16s ease;
 }
 
@@ -302,34 +340,6 @@ button {
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--text);
-}
-
-.place-preview {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid rgba(125, 255, 178, 0.45);
-  border-radius: 6px;
-  background: rgba(125, 255, 178, 0.07);
-  font-size: 11.5px;
-}
-
-.place-preview-label {
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--green);
-}
-
-.place-preview-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 6px;
-}
-
-.place-preview-actions .btn {
-  min-height: 38px;
 }
 
 .board-frame::after {
@@ -1448,7 +1458,7 @@ kbd {
   .main {
     grid-template-columns: 1fr;
   }
-  /* En móvil el orden de lectura es: instrucciones, tablero, piezas, inspector. */
+  /* En pantallas compactas el orden es: instrucciones, tablero, piezas, inspector. */
   .sidebar {
     display: contents;
   }
@@ -1467,7 +1477,7 @@ kbd {
   }
   .board-scroll {
     overflow: auto;
-    max-height: min(62vh, 520px);
+    max-height: min(70vh, 760px);
     overscroll-behavior: contain;
     border: 1px solid var(--line);
     background: #060a07;
@@ -1492,20 +1502,6 @@ kbd {
   }
   .sidebar {
     overflow: visible;
-  }
-  .place-preview-actions {
-    width: 100%;
-    margin-left: 0;
-  }
-  .place-preview {
-    position: sticky;
-    top: 8px;
-    z-index: 8;
-    background: rgba(8, 22, 13, 0.96);
-    backdrop-filter: blur(4px);
-  }
-  .place-preview-actions .btn {
-    flex: 1 1 auto;
   }
   .modal-backdrop {
     align-items: flex-start;

@@ -6,7 +6,7 @@
  *   npm run preview -- --port 4173
  *   npm run smoke
  */
-import { chromium } from 'playwright'
+import { chromium, devices } from 'playwright'
 
 const URL = process.env.URL ?? 'http://localhost:4173/'
 
@@ -50,7 +50,7 @@ const canvas = page.locator('canvas.board')
 const box = await canvas.boundingBox()
 if (!box) throw new Error('No se encontró el tablero')
 const cell = (x, y) => ({
-  x: box.x + ((x + 0.5) * box.width) / 26,
+  x: box.x + ((x + 0.5) * box.width) / 15,
   y: box.y + ((y + 0.5) * box.height) / 15,
 })
 const tool = (name) => page.getByRole('button', { name: new RegExp(name) }).click()
@@ -66,15 +66,15 @@ async function drag(from, to) {
 }
 
 await tool('Pila')
-await page.mouse.click(cell(4, 7).x, cell(4, 7).y)
+await page.mouse.click(cell(4, 4).x, cell(4, 4).y)
 await tool('Lámpara')
-await page.mouse.click(cell(10, 7).x, cell(10, 7).y)
+await page.mouse.click(cell(10, 4).x, cell(10, 4).y)
 await tool('Cable')
-await drag([5, 7], [9, 7])
-await drag([11, 7], [12, 7])
-await drag([12, 7], [12, 10])
-await drag([12, 10], [3, 10])
-await drag([3, 10], [3, 7])
+await drag([5, 4], [9, 4])
+await drag([11, 4], [12, 4])
+await drag([12, 4], [12, 7])
+await drag([12, 7], [3, 7])
+await drag([3, 7], [3, 4])
 await page.waitForTimeout(300)
 
 const panel = await page.locator('.challenge').innerText()
@@ -105,6 +105,28 @@ const icon = await page.evaluate(async () => {
 })
 if (!icon.ok) throw new Error('El favicon no se sirve')
 
+// El móvil entra directamente al juego, con paneles colapsables.
+const phoneContext = await browser.newContext({ ...devices['iPhone 13'] })
+const phone = await phoneContext.newPage()
+phone.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+phone.on('pageerror', (err) => errors.push(String(err)))
+await phone.goto(URL, { waitUntil: 'networkidle' })
+await phone.waitForTimeout(400)
+if ((await phone.locator('canvas.board').count()) !== 1) {
+  throw new Error('El teléfono no monta el juego en producción')
+}
+if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
+  throw new Error('La paleta no arranca colapsada en producción')
+}
+if ((await phone.locator('.panel-toggle').count()) < 2) {
+  throw new Error('Faltan los paneles colapsables en producción')
+}
+await phoneContext.close()
+
 await browser.close()
 if (errors.length) throw new Error(`Errores de consola:\n${errors.join('\n')}`)
-console.log('OK: build de producción, progreso, estudio y retoma verificados.')
+console.log(
+  'OK: build de producción, progreso, estudio, retoma y móvil verificados.',
+)

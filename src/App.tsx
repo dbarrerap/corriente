@@ -54,8 +54,9 @@ import {
 } from './game/workshop'
 import { clearWorkshop, loadWorkshop, saveWorkshop } from './game/workshopStorage'
 import { summarize, type StudyRecord } from './game/study'
-import type { Cell, Kind, Rot } from './sim/types'
-import BoardCanvas, { type PendingPlacement } from './ui/BoardCanvas'
+import type { Cell, Rot } from './sim/types'
+import { detectDevice } from './game/device'
+import BoardCanvas, { CELL } from './ui/BoardCanvas'
 import Palette, { type Tool } from './ui/Palette'
 import Inspector from './ui/Inspector'
 import ChallengePanel from './ui/ChallengePanel'
@@ -77,13 +78,6 @@ function workshopTools(unlocked: number): ChallengeTool[] {
 }
 
 const ZOOM_STEPS = [1, 1.5, 2, 3] as const
-const KIND_NAMES: Record<Kind, string> = {
-  wire: 'Cable',
-  battery: 'Pila',
-  lamp: 'Lámpara',
-  resistor: 'Resistencia',
-  switch: 'Interruptor',
-}
 
 interface Boot {
   index: number
@@ -176,14 +170,25 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
   const [prestigeOpen, setPrestigeOpen] = useState(false)
+  const [device] = useState(detectDevice)
+  const isPhone = device === 'phone'
   const [coarse] = useState(
     () =>
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(pointer: coarse)').matches),
   )
-  const [zoom, setZoom] = useState(coarse ? 2 : 1)
+  const [zoom, setZoom] = useState(device === 'phone' ? 2 : 1)
+  const [boardSide, setBoardSide] = useState(() => {
+    if (typeof window === 'undefined') return 750
+    const native = engine.board.w * CELL
+    const compact = window.matchMedia?.('(max-width: 960px)').matches ?? false
+    const cap = compact ? native : Math.min(native, window.innerHeight - 150)
+    return Math.max(200, Math.min(window.innerWidth - 36, cap))
+  })
   const [rotateHint, setRotateHint] = useState(true)
-  const [pending, setPendingState] = useState<PendingPlacement | null>(null)
+  const [challengeCollapsed, setChallengeCollapsed] = useState(false)
+  const [workshopCollapsed, setWorkshopCollapsed] = useState(isPhone)
+  const [paletteCollapsed, setPaletteCollapsed] = useState(isPhone)
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
@@ -194,7 +199,6 @@ export default function App() {
   const productionSeenRef = useRef(false)
   const saveDirtyRef = useRef(false)
   const lastSaveRef = useRef(0)
-  const pendingRef = useRef<PendingPlacement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const workshopUnlocked = unlocked >= 1
@@ -237,18 +241,9 @@ export default function App() {
     lastSaveRef.current = performance.now()
   }, [engine])
 
-  const updatePending = useCallback((next: PendingPlacement | null) => {
-    pendingRef.current = next
-    setPendingState(next)
+  const chooseTool = useCallback((next: Tool) => {
+    setTool(next)
   }, [])
-
-  const chooseTool = useCallback(
-    (next: Tool) => {
-      setTool(next)
-      updatePending(null)
-    },
-    [updatePending],
-  )
 
   const changeZoom = useCallback(
     (direction: 1 | -1) => {
@@ -266,7 +261,6 @@ export default function App() {
           ? (box.scrollTop + box.clientHeight / 2) / box.scrollHeight
           : 0.5
       setZoom(next)
-      updatePending(null)
       requestAnimationFrame(() => {
         const frame = scrollRef.current
         if (!frame) return
@@ -274,7 +268,7 @@ export default function App() {
         frame.scrollTop = centerY * frame.scrollHeight - frame.clientHeight / 2
       })
     },
-    [updatePending, zoom],
+    [zoom],
   )
 
   const runtimeRef = useRef<ChallengeRuntime>(freshRuntime())
@@ -341,7 +335,33 @@ export default function App() {
     center()
     const raf = requestAnimationFrame(center)
     return () => cancelAnimationFrame(raf)
-  }, [challengeIndex, mode])
+  }, [challengeIndex, mode, boardSide])
+
+  // El tablero es cuadrado: en escritorio lo limita la altura disponible;
+  // en móvil/tablet manda el ancho de la columna y la página puede desplazarse.
+  useEffect(() => {
+    const frame = scrollRef.current
+    if (!frame) return
+    const measure = () => {
+      const native = engine.board.w * CELL
+      const compact = window.matchMedia?.('(max-width: 960px)').matches ?? false
+      const cap = compact ? native : Math.min(native, window.innerHeight - 150)
+      setBoardSide(Math.max(180, Math.min(frame.clientWidth, cap)))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [engine, engine.board.w, mode])
+
+  // Al completar un reto, el panel móvil se abre para mostrar la victoria.
+  useEffect(() => {
+    if (success && isPhone) setChallengeCollapsed(false)
+  }, [success, isPhone])
 
   const goTo = useCallback(
     (next: number) => {
@@ -363,14 +383,14 @@ export default function App() {
       setSuccess(false)
       setRunStats(null)
       setLastReward(null)
-      updatePending(null)
+      if (isPhone) setChallengeCollapsed(false)
       engine.load(CHALLENGES[clamped].start ?? [])
       progressStoreRef.current = touchIndex(progressStoreRef.current, clamped)
       saveProgress(progressStoreRef.current)
       startAttemptFor(CHALLENGES[clamped].id, clamped)
       force()
     },
-    [engine, finishAttemptNow, startAttemptFor, updatePending],
+    [engine, finishAttemptNow, isPhone, startAttemptFor],
   )
 
   const enterWorkshop = useCallback(() => {
@@ -387,13 +407,12 @@ export default function App() {
     setRot(0)
     setTool('select')
     setNotice(null)
-    updatePending(null)
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
     saveDirtyRef.current = false
     lastSaveRef.current = performance.now()
     workshopEntered()
     force()
-  }, [engine, finishAttemptNow, updatePending, workshopUnlocked])
+  }, [engine, finishAttemptNow, workshopUnlocked])
 
   const openChallenges = useCallback(() => {
     if (modeRef.current === 'challenges') return
@@ -544,11 +563,6 @@ export default function App() {
   }, [engine, challengeIndex, finishAttemptNow, flash, commitWorkshop, persistWorkshop])
 
   const rotate = useCallback(() => {
-    const active = pendingRef.current
-    if (active) {
-      updatePending({ ...active, rot: active.rot === 0 ? 1 : 0 })
-      return
-    }
     if (selected) {
       const cell = cellOf(selected.x, selected.y)
       if (cell && cell.kind !== 'wire') {
@@ -556,9 +570,9 @@ export default function App() {
       }
     }
     setRot((r) => (r === 0 ? 1 : 0))
-  }, [engine, selected, updatePending])
+  }, [engine, selected])
 
-  const placeAt = (x: number, y: number, rightButton = false, forcedRot?: Rot) => {
+  const placeAt = (x: number, y: number, rightButton = false) => {
     const existing = cellOf(x, y)
     if (rightButton || tool === 'erase') {
       if (existing) engine.erase(x, y)
@@ -585,11 +599,6 @@ export default function App() {
       return
     }
     if (existing) {
-      if (existing.kind === 'switch') {
-        engine.toggleSwitch(x, y)
-        setSelected({ x, y })
-        return
-      }
       if (existing.kind === tool && existing.kind !== 'wire') {
         engine.updateCell(x, y, { rot: existing.rot === 0 ? 1 : 0 })
         setRot(existing.rot === 0 ? 1 : 0)
@@ -599,7 +608,7 @@ export default function App() {
       }
       return
     }
-    const cell: Cell = { kind: tool, rot: forcedRot ?? rot }
+    const cell: Cell = { kind: tool, rot }
     if (tool === 'switch') cell.closed = true
     if (tool === 'resistor') cell.value = 100
     engine.place(x, y, cell)
@@ -607,7 +616,6 @@ export default function App() {
       componentPlaced(attemptRef.current.id, tool)
     }
     setSelected({ x, y })
-    if (tool === 'battery') setTool('wire')
   }
 
   const dragAt = (x: number, y: number) => {
@@ -617,33 +625,6 @@ export default function App() {
       return
     }
     if (tool === 'wire' && !existing) engine.place(x, y, { kind: 'wire', rot: 0 })
-  }
-
-  const confirmPlacement = () => {
-    const active = pendingRef.current
-    if (!active) return
-    updatePending(null)
-    setRot(active.rot)
-    placeAt(active.x, active.y, false, active.rot)
-  }
-
-  /** En táctil el primer toque previsualiza; el segundo confirma. */
-  const tapAt = (x: number, y: number) => {
-    const active = pendingRef.current
-    if (active && active.x === x && active.y === y) {
-      confirmPlacement()
-      return
-    }
-    if (tool === 'select' || tool === 'erase' || tool === 'probe' || tool === 'wire') {
-      placeAt(x, y)
-      return
-    }
-    if (cellOf(x, y)) {
-      placeAt(x, y)
-      return
-    }
-    setSelected(null)
-    updatePending({ x, y, kind: tool, rot })
   }
 
   useEffect(() => {
@@ -822,6 +803,9 @@ export default function App() {
           tools={activeTools}
           tool={tool}
           coarse={coarse}
+          collapsible={isPhone}
+          collapsed={isPhone && paletteCollapsed}
+          onToggle={() => setPaletteCollapsed((v) => !v)}
           onTool={chooseTool}
           onRotate={rotate}
         />
@@ -829,7 +813,7 @@ export default function App() {
         <section className="stage">
           {coarse && rotateHint && (
             <div className="rotate-hint" role="status">
-              <span>Gira el teléfono en horizontal para ver mejor el tablero.</span>
+              <span>Gira {isPhone ? 'el teléfono' : 'la tablet'} en horizontal para ver mejor el tablero.</span>
               <button
                 type="button"
                 className="btn btn-ghost"
@@ -864,44 +848,26 @@ export default function App() {
                 +
               </button>
               <span className="board-tools-hint">
-                Toca una celda para previsualizar
+                Toca para colocar; toca otra vez para rotar
               </span>
-            </div>
-          )}
-
-          {pending && (
-            <div className="place-preview" role="status">
-              <span className="place-preview-label">
-                {KIND_NAMES[pending.kind]} · {pending.rot === 0 ? 'horizontal' : 'vertical'}
-              </span>
-              <div className="place-preview-actions">
-                <button type="button" className="btn btn-primary" onClick={confirmPlacement}>
-                  Colocar
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={rotate}>
-                  Girar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => updatePending(null)}
-                >
-                  Cancelar
-                </button>
-              </div>
             </div>
           )}
 
           <div className="board-scroll" ref={scrollRef}>
-            <div className="board-scale" style={{ width: `${zoom * 100}%` }}>
+            <div
+              className="board-scale"
+              style={{
+                width: `${boardSide * zoom}px`,
+                maxWidth: zoom === 1 ? '100%' : undefined,
+              }}
+            >
               <div className="board-frame">
                 <BoardCanvas
                   engine={engine}
                   selected={selected}
-                  pending={pending}
                   coarse={coarse}
                   onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
-                  onCellTap={tapAt}
+                  onCellTap={(x, y) => placeAt(x, y)}
                   onCellDrag={dragAt}
                   onHover={(cell) =>
                     setHover((prev) =>
@@ -912,7 +878,14 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className={`statusbar tone-${tone}`}>
+          <div
+            className={`statusbar tone-${tone}`}
+            style={
+              zoom === 1
+                ? { width: '100%', maxWidth: `${boardSide}px`, marginInline: 'auto' }
+                : undefined
+            }
+          >
             <span className="status-dot" />
             <span className="status-text">{status}</span>
             <span className="status-meters">
@@ -945,6 +918,9 @@ export default function App() {
             <WorkshopPanel
               workshop={workshop}
               rate={liveRate}
+              collapsible={isPhone}
+              collapsed={isPhone && workshopCollapsed}
+              onToggle={() => setWorkshopCollapsed((v) => !v)}
               onBuy={buy}
               onPrestige={doPrestige}
               onChallenges={openChallenges}
@@ -967,6 +943,9 @@ export default function App() {
               onSelect={goTo}
               onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
               onData={() => setDataOpen(true)}
+              collapsible={isPhone}
+              collapsed={isPhone && challengeCollapsed}
+              onToggle={() => setChallengeCollapsed((v) => !v)}
             />
           )}
           <Inspector

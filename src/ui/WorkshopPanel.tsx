@@ -15,6 +15,9 @@ import {
 interface Props {
   workshop: WorkshopState
   rate: number
+  collapsible?: boolean
+  collapsed?: boolean
+  onToggle?: () => void
   onBuy: (id: UpgradeId) => void
   onPrestige: () => void
   onChallenges: () => void
@@ -32,6 +35,9 @@ function fmt(value: number, digits = 1): string {
 export default function WorkshopPanel({
   workshop,
   rate,
+  collapsible,
+  collapsed,
+  onToggle,
   onBuy,
   onPrestige,
   onChallenges,
@@ -54,12 +60,25 @@ export default function WorkshopPanel({
   const ready = patentAvailable(workshop)
 
   return (
-    <section className="panel workshop">
+    <section className={`panel workshop ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="challenge-head">
         <span className="challenge-index">Taller</span>
         <span className="chip">{workshop.patents} patente{workshop.patents === 1 ? '' : 's'}</span>
+        {collapsible && (
+          <button
+            type="button"
+            className="panel-toggle panel-toggle-compact"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expandir taller' : 'Colapsar taller'}
+            onClick={onToggle}
+          >
+            <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
+          </button>
+        )}
       </div>
 
+      {!collapsed && (
+        <>
       <div className="production">
         <div className="production-rate">
           <span className="production-value">{producing ? `+${fmt(rate)}` : '0,0'}</span>
@@ -148,6 +167,8 @@ export default function WorkshopPanel({
       <button type="button" className="btn btn-ghost workshop-back" onClick={onChallenges}>
         ← Volver a los retos
       </button>
+        </>
+      )}
     </section>
   )
 }

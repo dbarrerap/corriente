@@ -33,10 +33,10 @@ const SWITCH_R_ON = 0.02
 const SWITCH_R_OFF = 1e8
 const SHORT_CIRCUIT_A = 6
 
-const WIDTH = 26
-const HEIGHT = 15
+export const BOARD_W = 15
+export const BOARD_H = 15
 
-export const makeBoard = (): Board => emptyBoard(WIDTH, HEIGHT)
+export const makeBoard = (): Board => emptyBoard(BOARD_W, BOARD_H)
 
 export class Engine {
   board: Board

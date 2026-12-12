@@ -2,15 +2,16 @@
 
 Prototipo jugable de un incremental de ingeniería: de un electrón a una instrucción.
 Esta primera entrega cubre la **era 0 (electricidad)**: circuitos básicos, ley de Ohm y el
-primer paso hacia la lógica.
+primer paso hacia la lógica. Está pensado para **escritorio, tablet y teléfono**, con un
+tablero cuadrado que se adapta a la pantalla y paneles colapsables en móvil.
 
 ## Qué hay
 
 - Simulación eléctrica real en el navegador: red resistiva resuelta por análisis nodal
   modificado, con pila no ideal, lámparas con inercia térmica y resistencias que se calientan.
 - Lámparas que se funden si las exiges por encima de su potencia nominal.
-- Tablero de rejilla con cables ortogonales, pila, lámpara, resistencia, interruptor y sonda
-  de medida.
+- Tablero cuadrado de **15×15** con cables ortogonales, pila, lámpara, resistencia,
+  interruptor y sonda de medida. Se adapta a la altura en escritorio y al ancho en móvil.
 - Seis retos con validación objetiva sobre el comportamiento del circuito (no hay una
   solución única).
 - **Taller incremental**: cada lámpara estable produce chispas ✦, con dos líneas de mejora
@@ -30,7 +31,7 @@ npm run dev
 Abre `http://localhost:5173`.
 
 ```bash
-npm test      # 52 tests del solver, el motor, los retos, el estudio y el taller
+npm test      # 66 tests del solver, el motor, los retos, el estudio, el taller y los dispositivos
 npm run build # typecheck + build de producción
 npm run e2e   # verificación en Chromium (requiere `npm run dev` en otra terminal)
 npm run smoke # verifica el build de producción (requiere `npm run preview`)
@@ -41,24 +42,45 @@ npm run analyze # agrega los JSON de la carpeta playtest/
 
 | Acción | Cómo |
 | --- | --- |
-| Colocar componente | Elige en la paleta y haz clic en el tablero |
+| Colocar componente | Elige en la paleta y toca/haz clic en el tablero |
 | Tender cable | Elige Cable y arrastra |
-| Rotar | `R` o clic sobre el mismo componente |
+| Rotar | `R` o vuelve a tocar el mismo componente con su herramienta |
 | Borrar | Clic derecho, tecla `0` o `Supr` |
-| Abrir/cerrar interruptor | Clic sobre él |
+| Abrir/cerrar interruptor | Con **Seleccionar**, toca el interruptor |
 | Atajos de paleta | `1` seleccionar, `2` cable, `3` pila, `4` lámpara, `5` resistencia, `6` interruptor, `7` sonda, `0` borrar |
 | Medir una tensión | Elige Sonda y haz clic sobre un cable |
 | Reparar lámparas fundidas | Botón **Reparar** |
 
-En móvil y tableta el orden de lectura es **instrucciones, tablero, piezas, inspector**. El
-tablero arranca con zoom 2× y se puede alejar o acercar; con zoom hay que arrastrarlo para
-desplazarse. Para colocar una pieza, toca una celda: verás una vista previa con su orientación
-y los botones **Colocar**, **Girar** y **Cancelar**. Un segundo toque en la misma celda también
-confirma. En horizontal el tablero gana espacio y el aviso de orientación desaparece.
+En tablet el orden de lectura es **instrucciones, tablero, piezas, inspector**. El tablero
+arranca a 1×; en teléfono arranca a 2× para que las celdas sean cómodas. Con zoom hay que
+arrastrarlo para desplazarse. En horizontal el tablero gana espacio y el aviso de orientación
+desaparece.
+
+La colocación es directa: **el primer toque coloca y el segundo, sobre la misma pieza, la
+rota**. No hay vista previa. Para accionar un interruptor hay que elegir **Seleccionar**;
+cualquier herramienta de componente solo coloca, rota o selecciona. La pila ya no cambia
+automáticamente a Cable al colocarla.
+
+En móvil, el panel de reto/taller y la paleta son colapsables. El reto arranca abierto, el
+taller y la paleta cerrados, y el inspector queda siempre expandido; el estado de los paneles
+dura solo la sesión. En escritorio y tablet no hay paneles colapsables.
 
 En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y
 patente. Ambos atajos se ignoran en el build de producción.
+
+## Dispositivos
+
+CORRIENTE funciona en **escritorio, tablet y teléfono**. La clasificación de
+[`src/game/device.ts`](src/game/device.ts) ya no bloquea dispositivos: se usa para decidir el
+zoom inicial (2× en teléfono, 1× en tablet/escritorio) y si los paneles son colapsables (solo
+en teléfono). Un teléfono en horizontal sigue contando como teléfono.
+
+El tablero es cuadrado y se dimensiona así:
+
+- en escritorio, la altura disponible manda: el lado nunca supera los 750 px;
+- en tablet, cabe a 1× y se puede acercar con los controles;
+- en teléfono, arranca a 2× y se desplaza en ambos ejes.
 
 ## El bucle incremental
 
@@ -99,7 +121,8 @@ anónimo, eventos, intentos y su encuesta.
    Pages). El build usa rutas relativas, así que funciona igual en la raíz o en un
    subdirectorio. `npm run smoke` comprueba el `dist/` publicado con `npm run preview`.
 2. Pasa el enlace a 5 personas con una consigna corta: 10-15 minutos, jugar sin ayuda y
-   rellenar la encuesta al final.
+   rellenar la encuesta al final. Pueden usar ordenador, tablet o teléfono; conviene anotar
+   el dispositivo porque el layout cambia.
 3. Pídeles que pulsen **Datos → Descargar JSON** y te manden el archivo.
 4. Guarda los archivos en `playtest/` y ejecuta `npm run analyze`. También puedes pasar
    rutas sueltas: `node scripts/analyze-playtest.mjs ~/descargas/*.json`.
@@ -135,12 +158,13 @@ src/game/       Retos como datos + validación + playtest + economía
   study.ts      Modelo puro del estudio: eventos, intentos y métricas
   telemetry.ts  Ciclo de sesión y almacenamiento en localStorage
   progress.ts   Progreso persistente y mejores tiempos
+  device.ts     Clasificación para zoom y paneles móviles
 src/ui/         Canvas del tablero, paleta, inspector y paneles
   WorkshopPanel.tsx Producción, mejoras y patente
   PrestigeModal.tsx Cierre de run y aviso de la era 1
   DataPanel.tsx Panel del playtest, encuesta y exportación
 src/App.tsx     Bucle de simulación (120 Hz), modos y orquestación de la UI
-tests/          Solver, motor, retos, estudio, progreso y taller
+tests/          Solver, motor, retos, estudio, progreso, taller y dispositivos
 scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 ```
 
@@ -175,11 +199,22 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - La economía es **fina y física**: la producción sale de la potencia real de las lámparas y
   las mejoras multiplican esa base. No hay multiplicadores que trivialicen los retos.
 - La patente es **suave**: conserva el tablero para que la segunda run empiece en segundos.
+- **Móvil soportado**: sin bloqueo de dispositivo. El teléfono usa el mismo motor, con zoom 2× y paneles
+  colapsables; la clasificación de dispositivo solo decide esos valores de arranque.
+- **Rejilla 15×15**: tablero cuadrado de 50 px por celda (750×750 nativo). En escritorio se
+  limita por la altura disponible; en móvil manda el ancho y la página se desplaza.
+- **Interacción directa**: primer toque coloca, segundo toque en el mismo componente lo rota.
+  El interruptor se acciona solo con **Seleccionar**; la pila no cambia de herramienta.
+- **Paneles de sesión**: en teléfono, reto/taller y paleta se colapsan; el inspector queda
+  siempre abierto. El estado no se persiste: al recargar vuelven los valores por defecto.
+- Los tableros de taller guardados con 26×15 o 17×10 se trasladan al 15×15 al cargar si el
+  circuito cabe; si no cabe, se conservan intactos para no recortarlo.
 - Solo era 0 jugable. La era 1 (transistor) aparece como teaser tras la primera patente.
 
 ## Siguiente paso sugerido
 
-Probar el bucle con 2 personas y ejecutar el protocolo de 5 testers. Mira el tiempo hasta el
-primer «aha», el reto 2 sin pista, la entrada al taller, la primera mejora y la primera
-patente. Con esos datos se decide si la capa fina basta para sostener la sesión de 15 minutos
-o si hace falta más contenido antes de construir la era 1.
+Probar el bucle con 2 personas en escritorio, tablet y teléfono y ejecutar el protocolo de
+5 testers.
+Mira el tiempo hasta el primer «aha», el reto 2 sin pista, la entrada al taller, la primera
+mejora y la primera patente. Con esos datos se decide si la capa fina basta para sostener la
+sesión de 15 minutos o si hace falta más contenido antes de construir la era 1.

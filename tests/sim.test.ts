@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Engine } from '../src/sim/engine'
+import { Engine, makeBoard } from '../src/sim/engine'
 import { buildNetlist } from '../src/sim/netlist'
 import { solveLinear } from '../src/sim/solver'
 import { emptyBoard, type Board, type Cell, type Kind } from '../src/sim/types'
@@ -36,8 +36,17 @@ function run(engine: Engine, seconds: number) {
   for (let i = 0; i < steps; i++) engine.step(dt)
 }
 
-describe('solver lineal', () => {
-  it('resuelve un sistema lineal conocido', () => {
+describe('tablero por defecto', () => {
+  it('mide 15×15 y arranca vacío', () => {
+    const board = makeBoard()
+    expect(board.w).toBe(15)
+    expect(board.h).toBe(15)
+    expect(board.cells).toHaveLength(225)
+    expect(board.cells.every((cell) => cell === null)).toBe(true)
+  })
+})
+
+describe('solver lineal', () => {  it('resuelve un sistema lineal conocido', () => {
     const G = new Float64Array([1, -0.5, -0.5, 1.5])
     const b = new Float64Array([2, 1])
     const v = solveLinear(G, b, 2)

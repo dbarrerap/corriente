@@ -29,15 +29,42 @@ interface Props {
   tools: ChallengeTool[]
   tool: Tool
   coarse?: boolean
+  collapsible?: boolean
+  collapsed?: boolean
+  onToggle?: () => void
   onTool: (tool: Tool) => void
   onRotate: () => void
 }
 
-export default function Palette({ tools, tool, coarse, onTool, onRotate }: Props) {
+export default function Palette({
+  tools,
+  tool,
+  coarse,
+  collapsible,
+  collapsed,
+  onToggle,
+  onTool,
+  onRotate,
+}: Props) {
   const list: Tool[] = ['select', ...tools, 'erase']
   return (
-    <aside className="panel palette">
-      <div className="panel-title">Componentes</div>
+    <aside className={`panel palette ${collapsed ? 'is-collapsed' : ''}`}>
+      {collapsible ? (
+        <button
+          type="button"
+          className="panel-toggle"
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+        >
+          <span className="panel-title">Componentes</span>
+          <span className="panel-toggle-meta">{collapsed ? LABEL[tool] : ''}</span>
+          <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
+        </button>
+      ) : (
+        <div className="panel-title">Componentes</div>
+      )}
+      {!collapsed && (
+        <>
       <div className="palette-list">
         {list.map((item) => (
           <button
@@ -59,9 +86,11 @@ export default function Palette({ tools, tool, coarse, onTool, onRotate }: Props
       </button>
       <p className="palette-note">
         {coarse
-          ? 'Toca una celda para previsualizar la pieza y confírmala con Colocar. Arrastra el tablero para desplazarlo.'
-          : 'Arrastra para tender cable. Clic derecho borra. Clic en un interruptor lo abre o cierra.'}
+          ? 'Toca para colocar. Toca otra vez la misma pieza para rotarla. Usa Seleccionar para accionar un interruptor.'
+          : 'Arrastra para tender cable. Clic derecho borra. Con Seleccionar, clic en un interruptor lo abre o cierra.'}
       </p>
+        </>
+      )}
     </aside>
   )
 }

@@ -17,6 +17,9 @@ interface Props {
   workshopUnlocked?: boolean
   onWorkshop?: () => void
   reward?: number | null
+  collapsible?: boolean
+  collapsed?: boolean
+  onToggle?: () => void
 }
 
 export default function ChallengePanel({
@@ -36,11 +39,14 @@ export default function ChallengePanel({
   workshopUnlocked,
   onWorkshop,
   reward,
+  collapsible,
+  collapsed,
+  onToggle,
 }: Props) {
   const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100)
 
   return (
-    <section className={`panel challenge ${success ? 'is-success' : ''}`}>
+    <section className={`panel challenge ${success ? 'is-success' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="challenge-head">
         <span className="challenge-index">Reto {String(index + 1).padStart(2, '0')}</span>
         <div className="challenge-dots">
@@ -55,10 +61,23 @@ export default function ChallengePanel({
             />
           ))}
         </div>
+        {collapsible && (
+          <button
+            type="button"
+            className="panel-toggle panel-toggle-compact"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expandir reto' : 'Colapsar reto'}
+            onClick={onToggle}
+          >
+            <span className="panel-toggle-chevron">{collapsed ? '▸' : '▾'}</span>
+          </button>
+        )}
       </div>
 
       <h2>{challenge.title}</h2>
       <p className="tagline">{challenge.tagline}</p>
+      {!collapsed && (
+        <>
       <p className="brief">{challenge.brief}</p>
 
       <div className="objective">
@@ -146,6 +165,8 @@ export default function ChallengePanel({
       <button type="button" className="btn btn-ghost restart" onClick={onRestart}>
         Reiniciar reto
       </button>
+        </>
+      )}
     </section>
   )
 }
