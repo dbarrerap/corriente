@@ -123,9 +123,14 @@ if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
 if ((await phone.locator('.palette .panel-toggle').count()) !== 1) {
   throw new Error('Falta el título colapsable de la paleta en producción')
 }
-if ((await phone.locator('.challenge .panel-title-hit').count()) !== 1) {
-  throw new Error('Falta el título colapsable del reto en producción')
+if ((await phone.locator('.challenge .challenge-head.is-collapsible').count()) !== 1) {
+  throw new Error('Falta la cabecera colapsable del reto en producción')
 }
+await phone.locator('.challenge .challenge-head').click()
+if ((await phone.locator('.challenge.is-collapsed').count()) !== 1) {
+  throw new Error('La cabecera del reto no colapsó en producción')
+}
+await phone.locator('.challenge .challenge-head').click()
 await phoneContext.close()
 
 await browser.close()

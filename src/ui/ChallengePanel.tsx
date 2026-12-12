@@ -47,22 +47,34 @@ export default function ChallengePanel({
 
   return (
     <section className={`panel challenge ${success ? 'is-success' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
-      <div className="challenge-head">
+      <div
+        className={`challenge-head ${collapsible ? 'is-collapsible' : ''}`}
+        role={collapsible ? 'button' : undefined}
+        tabIndex={collapsible ? 0 : undefined}
+        aria-expanded={collapsible ? !collapsed : undefined}
+        aria-label={collapsible ? (collapsed ? 'Expandir reto' : 'Colapsar reto') : undefined}
+        onClick={collapsible ? onToggle : undefined}
+        onKeyDown={
+          collapsible
+            ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onToggle?.()
+                }
+              }
+            : undefined
+        }
+      >
         <div className="challenge-head-main">
           <span className="challenge-index">Reto {String(index + 1).padStart(2, '0')}</span>
           <h2>{challenge.title}</h2>
           <p className="tagline">{challenge.tagline}</p>
-          {collapsible && (
-            <button
-              type="button"
-              className="panel-title-hit"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Expandir reto' : 'Colapsar reto'}
-              onClick={onToggle}
-            />
-          )}
         </div>
-        <div className="challenge-dots">
+        <div
+          className="challenge-dots"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
           {Array.from({ length: total }, (_, i) => (
             <button
               key={i}
