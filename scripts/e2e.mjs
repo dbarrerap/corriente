@@ -111,11 +111,65 @@ await page.screenshot({ path: `${OUT}/03-circuito-seguro.png` })
 const secondPanel = await page.locator('.challenge').innerText()
 if (!secondPanel.match(/reto completado/i)) throw new Error('El reto 2 no se completó')
 
-// Taller: el reto 2 deja el kit completo y el circuito estable produce chispas.
+// El tablero del reto se guarda al ir al taller y se restaura al volver.
+const attemptsBeforeWorkshop = await page.evaluate(() => {
+  const study = JSON.parse(localStorage.getItem('corriente.study.v2') ?? '{}')
+  return study.attempts?.length ?? 0
+})
 await page.getByRole('button', { name: 'Taller', exact: true }).click()
 await page.waitForTimeout(250)
 const workshopIntro = await page.locator('.workshop').innerText()
 if (!/taller/i.test(workshopIntro)) throw new Error('El taller no se abrió')
+
+await page.getByRole('button', { name: 'Retos', exact: true }).click()
+await page.waitForTimeout(300)
+const restoredAttempts = await page.evaluate(() => {
+  const study = JSON.parse(localStorage.getItem('corriente.study.v2') ?? '{}')
+  return study.attempts?.length ?? 0
+})
+if (restoredAttempts !== attemptsBeforeWorkshop) {
+  throw new Error(
+    `Restaurar el reto contó un intento: ${attemptsBeforeWorkshop} -> ${restoredAttempts}`,
+  )
+}
+const savedChallenge = await page.evaluate(() => {
+  const store = JSON.parse(localStorage.getItem('corriente.challenges.v1') ?? '{}')
+  return store.boards?.['no-la-quemes'] ?? null
+})
+if (!savedChallenge?.cells?.some((cell) => cell?.kind === 'battery')) {
+  throw new Error(`El tablero del reto no se restauró: ${JSON.stringify(savedChallenge)}`)
+}
+const restoredPanel = await page.locator('.challenge').innerText()
+if (!/reto completado/i.test(restoredPanel)) {
+  throw new Error('El panel no recuerda que el reto estaba completado')
+}
+if ((await page.locator('.success-modal').count()) !== 0) {
+  throw new Error('El modal de victoria no debería reabrirse al restaurar')
+}
+
+// Reiniciar limpia el tablero guardado y empieza un intento nuevo.
+await page.getByRole('button', { name: 'Reiniciar', exact: true }).click()
+await page.waitForTimeout(300)
+const clearedChallenge = await page.evaluate(() => {
+  const store = JSON.parse(localStorage.getItem('corriente.challenges.v1') ?? '{}')
+  return store.boards?.['no-la-quemes'] ?? null
+})
+if (clearedChallenge !== null) {
+  throw new Error(`Reiniciar no borró el tablero guardado: ${JSON.stringify(clearedChallenge)}`)
+}
+const restartedAttempts = await page.evaluate(() => {
+  const study = JSON.parse(localStorage.getItem('corriente.study.v2') ?? '{}')
+  return study.attempts?.length ?? 0
+})
+if (restartedAttempts !== restoredAttempts + 1) {
+  throw new Error(
+    `Reiniciar no contó un intento nuevo: ${restoredAttempts} -> ${restartedAttempts}`,
+  )
+}
+
+// Taller: el reto 2 deja el kit completo y el circuito estable produce chispas.
+await page.getByRole('button', { name: 'Taller', exact: true }).click()
+await page.waitForTimeout(250)
 
 await buildLoop({ name: 'Resistencia', x: 7, y: 4 })
 await tool('Seleccionar')

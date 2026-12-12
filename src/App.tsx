@@ -53,8 +53,14 @@ import {
   type WorkshopState,
 } from './game/workshop'
 import { clearWorkshop, loadWorkshop, saveWorkshop } from './game/workshopStorage'
+import {
+  clearAllChallengeBoards,
+  clearChallengeBoard,
+  loadChallengeBoard,
+  saveChallengeBoard,
+} from './game/challengeStorage'
 import { summarize, type StudyRecord } from './game/study'
-import type { Cell, Rot } from './sim/types'
+import type { Board, Cell, Rot } from './sim/types'
 import { detectDevice } from './game/device'
 import BoardCanvas, { CELL } from './ui/BoardCanvas'
 import Palette, { type Tool } from './ui/Palette'
@@ -86,11 +92,13 @@ interface Boot {
   progress: Progress | null
   workshop: WorkshopState
   mode: WorkshopMode
+  challengeBoard: Board | null
+  challengeCompleted: boolean
 }
 
 /**
- * Punto de entrada: retoma el progreso y el taller guardados. `?reto=N` y
- * `?taller=1` siguen disponibles en desarrollo para QA.
+ * Punto de entrada: retoma el progreso, el taller y el tablero guardado del
+ * reto actual. `?reto=N` y `?taller=1` siguen disponibles en desarrollo.
  */
 function loadBoot(): Boot {
   const progress = loadProgress()
@@ -98,7 +106,7 @@ function loadBoot(): Boot {
     0,
     Math.min(CHALLENGES.length - 1, progress?.unlocked ?? 0),
   )
-  const lastIndex = Math.max(0, Math.min(CHALLENGES.length - 1, progress?.lastIndex ?? 0))
+  let index = Math.max(0, Math.min(CHALLENGES.length - 1, progress?.lastIndex ?? 0))
   let workshop = loadWorkshop() ?? createWorkshop()
   let mode: WorkshopMode = workshop.mode
 
@@ -108,8 +116,9 @@ function loadBoot(): Boot {
     if (raw) {
       const value = Number(raw)
       if (Number.isFinite(value)) {
-        const index = Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(value) - 1))
-        return { index, unlocked: Math.max(unlocked, index), progress, workshop, mode: 'challenges' }
+        index = Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(value) - 1))
+        unlocked = Math.max(unlocked, index)
+        mode = 'challenges'
       }
     }
     const seed = Number(params.get('chispas') ?? '0')
@@ -127,12 +136,21 @@ function loadBoot(): Boot {
   }
 
   if (unlocked < 1) mode = 'challenges'
+  index = Math.min(index, unlocked)
+  const challengeBoard =
+    mode === 'challenges' ? loadChallengeBoard(CHALLENGES[index].id) : null
+  const challengeCompleted = Boolean(
+    challengeBoard && progress?.best[CHALLENGES[index].id],
+  )
+
   return {
-    index: Math.min(lastIndex, unlocked),
+    index,
     unlocked,
     progress,
     workshop,
     mode,
+    challengeBoard,
+    challengeCompleted,
   }
 }
 
@@ -153,6 +171,7 @@ export default function App() {
   const [engine] = useState(() => {
     const e = new Engine()
     if (boot.mode === 'workshop') e.setBoard(sanitizeBoard(boot.workshop.board))
+    else if (boot.challengeBoard) e.setBoard(boot.challengeBoard)
     else e.load(CHALLENGES[boot.index].start ?? [])
     return e
   })
@@ -161,9 +180,14 @@ export default function App() {
   const [unlocked, setUnlocked] = useState(boot.unlocked)
   const [mode, setMode] = useState<WorkshopMode>(boot.mode)
   const [workshop, setWorkshop] = useState<WorkshopState>(boot.workshop)
-  const [success, setSuccess] = useState(false)
+  const [success, setSuccess] = useState(boot.challengeCompleted)
   const [successOpen, setSuccessOpen] = useState(false)
-  const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(null)
+  const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(() => {
+    const best = boot.progress?.best[CHALLENGES[boot.index].id]
+    return boot.challengeCompleted && best
+      ? { seconds: best.seconds, burns: best.burns }
+      : null
+  })
   const [lastReward, setLastReward] = useState<number | null>(null)
   const [tool, setTool] = useState<Tool>(boot.mode === 'workshop' ? 'select' : boot.index === 0 ? 'battery' : 'select')
   const [rot, setRot] = useState<Rot>(0)
@@ -201,6 +225,9 @@ export default function App() {
   const productionSeenRef = useRef(false)
   const saveDirtyRef = useRef(false)
   const lastSaveRef = useRef(0)
+  const challengeDirtyRef = useRef(false)
+  const lastChallengeSaveRef = useRef(0)
+  const restoredCompletedRef = useRef(boot.challengeCompleted)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const workshopUnlocked = unlocked >= 1
@@ -277,7 +304,7 @@ export default function App() {
   const attemptRef = useRef({ id: '', start: performance.now(), burns: 0 })
   const progressRef = useRef(0)
   const okRef = useRef(false)
-  const wonRef = useRef(false)
+  const wonRef = useRef(boot.challengeCompleted)
   const indexRef = useRef(0)
   const challengeRef = useRef(CHALLENGES[0])
   challengeRef.current = CHALLENGES[challengeIndex]
@@ -311,13 +338,28 @@ export default function App() {
     [engine],
   )
 
+  // Un intento empieza con la primera modificación real, no al restaurar.
+  const ensureAttemptForCurrent = useCallback(() => {
+    if (modeRef.current !== 'challenges') return
+    if (attemptRef.current.id) return
+    startAttemptFor(CHALLENGES[indexRef.current].id, indexRef.current)
+  }, [startAttemptFor])
+
+  const saveCurrentChallengeBoard = useCallback(() => {
+    saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+    challengeDirtyRef.current = false
+    lastChallengeSaveRef.current = performance.now()
+  }, [engine])
+
   // El primer intento se abre una sola vez, aunque StrictMode monte dos veces.
+  // Si el tablero viene restaurado, no se abre intento hasta la primera edición.
   useEffect(() => {
     if (initialAttemptRef.current) return
     if (boot.mode !== 'challenges') return
     initialAttemptRef.current = true
+    if (boot.challengeBoard) return
     startAttemptFor(CHALLENGES[boot.index].id, boot.index)
-  }, [boot.index, boot.mode, startAttemptFor])
+  }, [boot.challengeBoard, boot.index, boot.mode, startAttemptFor])
 
   // Consolida el modo de arranque (incluidos los atajos de QA) en el taller.
   useEffect(() => {
@@ -363,15 +405,29 @@ export default function App() {
   // Al completar un reto se abre el modal de victoria; en móvil también se
   // expande el panel para que quede el contexto detrás del modal.
   useEffect(() => {
-    if (!success) return
+    if (!success || restoredCompletedRef.current) return
     setSuccessOpen(true)
     if (isPhone) setChallengeCollapsed(false)
   }, [success, isPhone])
 
   const goTo = useCallback(
-    (next: number) => {
+    (
+      next: number,
+      options: { restart?: boolean; saveCurrent?: boolean } = {},
+    ) => {
       const clamped = Math.max(0, Math.min(CHALLENGES.length - 1, next))
+      const restart = options.restart === true
+      if (!restart && options.saveCurrent !== false && modeRef.current === 'challenges') {
+        saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+      }
       finishAttemptNow(clamped === indexRef.current ? 'restarted' : 'switched')
+
+      const target = CHALLENGES[clamped]
+      const saved = restart ? null : loadChallengeBoard(target.id)
+      if (restart) clearChallengeBoard(target.id)
+      const best = progressStoreRef.current.best[target.id]
+      const restoredCompleted = Boolean(saved && best)
+
       indexRef.current = clamped
       setChallengeIndex(clamped)
       setSelected(null)
@@ -384,23 +440,39 @@ export default function App() {
       attemptRef.current = { id: '', start: performance.now(), burns: engine.burnCount }
       progressRef.current = 0
       okRef.current = false
-      wonRef.current = false
-      setSuccess(false)
+      wonRef.current = restoredCompleted
+      restoredCompletedRef.current = restoredCompleted
+      challengeDirtyRef.current = false
+      lastChallengeSaveRef.current = performance.now()
+      setSuccess(restoredCompleted)
       setSuccessOpen(false)
-      setRunStats(null)
+      setRunStats(
+        restoredCompleted && best
+          ? { seconds: best.seconds, burns: best.burns }
+          : null,
+      )
       setLastReward(null)
       if (isPhone) setChallengeCollapsed(false)
-      engine.load(CHALLENGES[clamped].start ?? [])
+      if (saved) engine.setBoard(saved)
+      else engine.load(target.start ?? [])
       progressStoreRef.current = touchIndex(progressStoreRef.current, clamped)
       saveProgress(progressStoreRef.current)
-      startAttemptFor(CHALLENGES[clamped].id, clamped)
+      if (saved) {
+        flash('Tablero restaurado. Pulsa Reiniciar para empezar de cero.')
+      } else {
+        startAttemptFor(target.id, clamped)
+      }
       force()
     },
-    [engine, finishAttemptNow, isPhone, startAttemptFor],
+    [engine, finishAttemptNow, flash, isPhone, startAttemptFor],
   )
 
   const enterWorkshop = useCallback(() => {
     if (modeRef.current === 'workshop' || !workshopUnlocked) return
+    if (modeRef.current === 'challenges') {
+      saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+      challengeDirtyRef.current = false
+    }
     finishAttemptNow('left')
     const next: WorkshopState = { ...workshopRef.current, mode: 'workshop' }
     workshopRef.current = next
@@ -434,7 +506,7 @@ export default function App() {
     setSelected(null)
     setHover(null)
     workshopLeft()
-    goTo(challengeIndex)
+    goTo(challengeIndex, { saveCurrent: false })
   }, [challengeIndex, engine, goTo])
 
   const buy = useCallback(
@@ -518,6 +590,14 @@ export default function App() {
 
       if (
         modeRef.current === 'challenges' &&
+        challengeDirtyRef.current &&
+        now - lastChallengeSaveRef.current > 750
+      ) {
+        saveCurrentChallengeBoard()
+      }
+
+      if (
+        modeRef.current === 'challenges' &&
         !firstLampSeenRef.current &&
         engine.snapshot.brightness.some((value) => value > 0.05)
       ) {
@@ -530,6 +610,7 @@ export default function App() {
         wonRef.current = true
         const seconds = (performance.now() - attemptRef.current.start) / 1000
         const burns = engine.burnCount - attemptRef.current.burns
+        if (!attemptRef.current.id) ensureAttemptForCurrent()
         finishAttemptNow('completed')
         const current = CHALLENGES[indexRef.current]
         const updated = recordCompletion(
@@ -545,6 +626,7 @@ export default function App() {
         setUnlocked(updated.unlocked)
         setRunStats({ seconds, burns })
         setSuccess(true)
+        saveCurrentChallengeBoard()
         const reward = challengeReward(current.id)
         const claimed = claimReward(workshopRef.current, current.id, reward)
         if (claimed !== workshopRef.current) {
@@ -566,27 +648,41 @@ export default function App() {
 
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [engine, challengeIndex, finishAttemptNow, flash, commitWorkshop, persistWorkshop])
+  }, [
+    engine,
+    challengeIndex,
+    finishAttemptNow,
+    flash,
+    commitWorkshop,
+    persistWorkshop,
+    ensureAttemptForCurrent,
+    saveCurrentChallengeBoard,
+  ])
 
   const rotate = useCallback(() => {
     if (selected) {
       const cell = cellOf(selected.x, selected.y)
       if (cell && cell.kind !== 'wire') {
+        ensureAttemptForCurrent()
         engine.updateCell(selected.x, selected.y, { rot: cell.rot === 0 ? 1 : 0 })
       }
     }
     setRot((r) => (r === 0 ? 1 : 0))
-  }, [engine, selected])
+  }, [engine, ensureAttemptForCurrent, selected])
 
   const placeAt = (x: number, y: number, rightButton = false) => {
     const existing = cellOf(x, y)
     if (rightButton || tool === 'erase') {
-      if (existing) engine.erase(x, y)
+      if (existing) {
+        ensureAttemptForCurrent()
+        engine.erase(x, y)
+      }
       if (selected && selected.x === x && selected.y === y) setSelected(null)
       return
     }
     if (tool === 'probe') {
       if (existing?.kind === 'wire') {
+        ensureAttemptForCurrent()
         engine.setProbe(y * engine.board.w + x)
         setSelected(null)
         flash('Sonda colocada: lee la tensión de ese nodo.')
@@ -601,11 +697,15 @@ export default function App() {
         return
       }
       setSelected({ x, y })
-      if (existing.kind === 'switch') engine.toggleSwitch(x, y)
+      if (existing.kind === 'switch') {
+        ensureAttemptForCurrent()
+        engine.toggleSwitch(x, y)
+      }
       return
     }
     if (existing) {
       if (existing.kind === tool && existing.kind !== 'wire') {
+        ensureAttemptForCurrent()
         engine.updateCell(x, y, { rot: existing.rot === 0 ? 1 : 0 })
         setRot(existing.rot === 0 ? 1 : 0)
         setSelected({ x, y })
@@ -617,6 +717,7 @@ export default function App() {
     const cell: Cell = { kind: tool, rot }
     if (tool === 'switch') cell.closed = true
     if (tool === 'resistor') cell.value = 100
+    ensureAttemptForCurrent()
     engine.place(x, y, cell)
     if (tool !== 'wire' && modeRef.current === 'challenges') {
       componentPlaced(attemptRef.current.id, tool)
@@ -627,10 +728,16 @@ export default function App() {
   const dragAt = (x: number, y: number) => {
     const existing = cellOf(x, y)
     if (tool === 'erase') {
-      if (existing) engine.erase(x, y)
+      if (existing) {
+        ensureAttemptForCurrent()
+        engine.erase(x, y)
+      }
       return
     }
-    if (tool === 'wire' && !existing) engine.place(x, y, { kind: 'wire', rot: 0 })
+    if (tool === 'wire' && !existing) {
+      ensureAttemptForCurrent()
+      engine.place(x, y, { kind: 'wire', rot: 0 })
+    }
   }
 
   useEffect(() => {
@@ -666,6 +773,7 @@ export default function App() {
   useEffect(() => {
     const onHide = () => {
       if (modeRef.current === 'challenges') {
+        saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
         finishAttemptNow('left')
         pageHidden(challengeRef.current.id)
       } else {
@@ -686,6 +794,7 @@ export default function App() {
     () =>
       engine.subscribe(() => {
         if (modeRef.current === 'workshop') saveDirtyRef.current = true
+        else challengeDirtyRef.current = true
       }),
     [engine],
   )
@@ -790,7 +899,14 @@ export default function App() {
         <button type="button" className="btn btn-ghost" onClick={() => setDataOpen(true)}>
           Datos
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => engine.repair()}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            if (modeRef.current === 'challenges') ensureAttemptForCurrent()
+            engine.repair()
+          }}
+        >
           Reparar
         </button>
         {mode === 'workshop' ? (
@@ -798,7 +914,13 @@ export default function App() {
             Limpiar
           </button>
         ) : (
-          <button type="button" className="btn btn-ghost" onClick={() => goTo(challengeIndex)}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() =>
+              goTo(challengeIndex, { restart: true, saveCurrent: false })
+            }
+          >
             Reiniciar
           </button>
         )}
@@ -945,7 +1067,7 @@ export default function App() {
               onWorkshop={enterWorkshop}
               reward={lastReward}
               onNext={() => goTo(challengeIndex + 1)}
-              onRestart={() => goTo(challengeIndex)}
+              onRestart={() => goTo(challengeIndex, { restart: true, saveCurrent: false })}
               onSelect={goTo}
               onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
               onData={() => setDataOpen(true)}
@@ -958,11 +1080,20 @@ export default function App() {
             cell={selectedCell}
             readout={selectedReadout}
             brightness={selectedBrightness}
-            onValue={(value) => selected && engine.updateCell(selected.x, selected.y, { value })}
-            onToggle={() => selected && engine.toggleSwitch(selected.x, selected.y)}
+            onValue={(value) => {
+              if (!selected) return
+              ensureAttemptForCurrent()
+              engine.updateCell(selected.x, selected.y, { value })
+            }}
+            onToggle={() => {
+              if (!selected) return
+              ensureAttemptForCurrent()
+              engine.toggleSwitch(selected.x, selected.y)
+            }}
             onRotate={rotate}
             onDelete={() => {
               if (selected) {
+                ensureAttemptForCurrent()
                 engine.erase(selected.x, selected.y)
                 setSelected(null)
               }
@@ -985,6 +1116,7 @@ export default function App() {
           finishAttemptNow('left')
           clearProgress()
           clearWorkshop()
+          clearAllChallengeBoards()
           progressStoreRef.current = emptyProgress()
           resetStudy(studyContext())
           firstLampSeenRef.current = false
@@ -997,7 +1129,8 @@ export default function App() {
           setUnlocked(0)
           setDataOpen(false)
           setSuccessOpen(false)
-          goTo(0)
+          challengeDirtyRef.current = false
+          goTo(0, { restart: true, saveCurrent: false })
         }}
       />
 

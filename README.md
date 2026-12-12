@@ -17,8 +17,8 @@ tablero cuadrado que se adapta a la pantalla y paneles colapsables en móvil.
   con el botón para pasar al siguiente reto.
 - **Taller incremental**: cada lámpara estable produce chispas ✦, con dos líneas de mejora
   (Filamento y Reflector) y una **patente** que reinicia la run y da +20 % permanente.
-- Progreso persistente (retos y taller) y panel de datos de playtest con encuesta y
-  exportación a JSON.
+- Progreso persistente (retos, tableros de reto y taller) y panel de datos de playtest con
+  encuesta y exportación a JSON.
 - Estética retro-futurista de garaje: fósforo verde, osciloscopio, plano técnico.
 - Cero backend, cero dependencias de red en tiempo de ejecución.
 
@@ -157,6 +157,7 @@ src/game/       Retos como datos + validación + playtest + economía
   challenges.ts Retos y predicados de victoria
   workshop.ts   Modelo puro del taller: producción, compras, patente y serialización
   workshopStorage.ts Persistencia del taller en localStorage
+  challengeStorage.ts Tableros de reto persistidos en localStorage
   study.ts      Modelo puro del estudio: eventos, intentos y métricas
   telemetry.ts  Ciclo de sesión y almacenamiento en localStorage
   progress.ts   Progreso persistente y mejores tiempos
@@ -195,6 +196,11 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Taller local** en `localStorage` (`corriente.workshop.v1`): chispas, producción de la run,
   patentes, mejoras, recompensas cobradas, tablero y último modo. Al guardar se descarta el
   estado térmico: las lámparas vuelven sanas.
+- **Tableros de reto** en `localStorage` (`corriente.challenges.v1`): un circuito saneado por
+  reto. Se guarda con debounce, al completar y al cambiar de modo. Al entrar se restaura sin
+  abrir un intento nuevo; el intento empieza con la primera edición o al pulsar **Reiniciar**.
+  **Reiniciar** borra el tablero guardado de ese reto y cuenta un intento nuevo. Un reto ya
+  completado se restaura mostrando el panel de completado, sin reabrir el modal de victoria.
 - **Estudio de playtest** en `localStorage` (`corriente.study.v2`): un id anónimo, eventos,
   intentos y encuesta. El panel **Datos** lo resume y lo exporta a JSON.
 - Sin backend, sin cuentas y sin envío de datos: el tester decide cuándo descargar el archivo.
