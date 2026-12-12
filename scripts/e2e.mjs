@@ -604,6 +604,40 @@ phoneSwitch = await phoneCell(4, 2)
 if (phoneSwitch?.rot === switchRot || phoneSwitch?.closed !== false) {
   throw new Error(`Interruptor no rotó sin accionar: ${JSON.stringify(phoneSwitch)}`)
 }
+
+// El panel de datos debe caber en el viewport y poder desplazarse hasta el final.
+await phone.getByRole('button', { name: 'Datos', exact: true }).click()
+await phone.waitForTimeout(300)
+const panelBefore = await phone.evaluate(() => {
+  const panel = document.querySelector('.data-panel')
+  const rect = panel.getBoundingClientRect()
+  return {
+    client: panel.clientHeight,
+    scroll: panel.scrollHeight,
+    bottom: rect.bottom,
+    inner: innerHeight,
+  }
+})
+if (panelBefore.bottom > panelBefore.inner + 1) {
+  throw new Error(`El panel de datos se sale del viewport: ${JSON.stringify(panelBefore)}`)
+}
+if (panelBefore.scroll <= panelBefore.client) {
+  throw new Error('El panel de datos no tiene contenido desplazable en móvil')
+}
+await phone.locator('.data-panel').evaluate((panel) => {
+  panel.scrollTop = panel.scrollHeight
+})
+await phone.waitForTimeout(200)
+const footerVisible = await phone.evaluate(() => {
+  const footer = document.querySelector('.data-actions').getBoundingClientRect()
+  return footer.bottom <= innerHeight + 1 && footer.top >= 0
+})
+if (!footerVisible) {
+  throw new Error('No se puede hacer scroll hasta las acciones del panel de datos')
+}
+await phone.getByRole('button', { name: 'Cerrar', exact: true }).click()
+await phone.waitForTimeout(200)
+
 await phone.screenshot({ path: `${OUT}/19-movil.png`, fullPage: true })
 await phoneContext.close()
 

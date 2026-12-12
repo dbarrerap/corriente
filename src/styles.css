@@ -917,6 +917,7 @@ kbd {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow-y: auto;
   background: rgba(2, 6, 4, 0.82);
   backdrop-filter: blur(4px);
 }
@@ -1068,7 +1069,8 @@ kbd {
   width: min(920px, 100%);
   min-width: 0;
   max-height: min(88vh, 900px);
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 18px;
 }
 
@@ -1786,7 +1788,8 @@ kbd {
     grid-template-columns: 1fr;
   }
   .data-panel {
-    max-height: none;
+    max-height: calc(100dvh - 20px);
+    padding: 14px;
   }
   .data-head {
     flex-direction: column;
