@@ -84,6 +84,7 @@ await page.waitForTimeout(300)
 
 const panel = await page.locator('.challenge').innerText()
 if (!/reto completado/i.test(panel)) throw new Error('El reto 1 no se completó en producción')
+await page.locator('.success-modal').waitFor({ state: 'visible', timeout: 5000 })
 if ((await page.locator('.success-modal').count()) !== 1) {
   throw new Error('El modal de victoria no apareció en producción')
 }

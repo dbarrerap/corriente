@@ -74,6 +74,8 @@ import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
 
 const DT = 1 / 120
+/** Deja ver el resultado del reto antes de cubrirlo con el modal. */
+const SUCCESS_MODAL_DELAY = 800
 const TITLES = Object.fromEntries(CHALLENGES.map((challenge) => [challenge.id, challenge.title]))
 
 const WORKSHOP_BASE: ChallengeTool[] = ['wire', 'battery', 'lamp', 'resistor']
@@ -430,10 +432,13 @@ export default function App() {
   // Al completar un reto se abre el modal de victoria; en móvil también se
   // expande el panel para que quede el contexto detrás del modal.
   useEffect(() => {
-    if (!success || restoredCompletedRef.current) return
-    setSuccessOpen(true)
+    if (!success || mode !== 'challenges' || restoredCompletedRef.current) return
     if (isPhone) setChallengeCollapsed(false)
-  }, [success, isPhone])
+    const timer = window.setTimeout(() => {
+      setSuccessOpen(true)
+    }, SUCCESS_MODAL_DELAY)
+    return () => window.clearTimeout(timer)
+  }, [success, mode, isPhone])
 
   const goTo = useCallback(
     (
