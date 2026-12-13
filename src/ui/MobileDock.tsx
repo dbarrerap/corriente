@@ -23,6 +23,7 @@ interface Props {
   title: string
   status: string
   tone: string
+  titleIsChallenge?: boolean
   chispas: number
   rateLabel: string
   workshopUnlocked: boolean
@@ -37,6 +38,7 @@ export default function MobileDock({
   title,
   status,
   tone,
+  titleIsChallenge,
   chispas,
   rateLabel,
   workshopUnlocked,
@@ -46,31 +48,36 @@ export default function MobileDock({
 }: Props) {
   return (
     <section className={`mobile-dock ${expanded ? 'is-expanded' : ''}`} aria-label="Panel de juego">
-      <header className="mobile-dock-head">
-        <div className="mobile-dock-heading">
-          <span className="mobile-dock-title">{title}</span>
+      <button
+        type="button"
+        className="mobile-dock-head"
+        aria-expanded={expanded}
+        aria-controls="mobile-dock-body"
+        aria-label={`${title}. ${status}. ${expanded ? 'Colapsar panel' : 'Expandir panel'}`}
+        onClick={onToggleExpanded}
+      >
+        <span className="mobile-dock-heading">
+          <span className={`mobile-dock-title ${titleIsChallenge ? 'is-challenge' : ''}`}>
+            {title}
+          </span>
           <span className={`mobile-dock-status tone-${tone}`}>{status}</span>
-        </div>
-        <div className="mobile-dock-actions">
+        </span>
+        <span className="mobile-dock-actions">
           {workshopUnlocked && (
             <span className="mobile-dock-chispas">
               <b>✦ {chispas.toLocaleString('es-ES')}</b>
               {rateLabel !== '0,0' ? <small>+{rateLabel}/s</small> : null}
             </span>
           )}
-          <button
-            type="button"
-            className="mobile-dock-toggle"
-            aria-expanded={expanded}
-            aria-label={expanded ? 'Colapsar panel' : 'Expandir panel'}
-            onClick={onToggleExpanded}
-          >
+          <span className="mobile-dock-chevron" aria-hidden="true">
             {expanded ? '▾' : '▴'}
-          </button>
-        </div>
-      </header>
+          </span>
+        </span>
+      </button>
 
-      <div className="mobile-dock-body">{children}</div>
+      <div className="mobile-dock-body" id="mobile-dock-body">
+        {children}
+      </div>
 
       <nav className="mobile-nav" aria-label="Secciones del juego">
         {TABS.map((tab) => {

@@ -1031,7 +1031,7 @@ export default function App({ device }: { device: DeviceClass }) {
 
   const mobileTitle =
     mobileTab === 'challenge'
-      ? 'Reto'
+      ? CHALLENGES[challengeIndex].title
       : mobileTab === 'workshop'
         ? 'Taller'
         : mobileTab === 'pieces'
@@ -1185,8 +1185,9 @@ export default function App({ device }: { device: DeviceClass }) {
           activeTab={mobileTab}
           expanded={dockExpanded}
           title={mobileTitle}
-          status={status}
-          tone={tone}
+          status={mobileTab === 'challenge' ? CHALLENGES[challengeIndex].tagline : status}
+          tone={mobileTab === 'challenge' ? 'idle' : tone}
+          titleIsChallenge={mobileTab === 'challenge'}
           chispas={chispas}
           rateLabel={rateLabel}
           workshopUnlocked={workshopUnlocked}

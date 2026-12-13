@@ -1992,8 +1992,15 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  width: 100%;
   padding: 8px 12px;
+  border: 0;
   border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .mobile-dock-heading {
@@ -2004,10 +2011,22 @@ kbd {
 }
 
 .mobile-dock-title {
+  overflow: hidden;
   font-size: 9px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--green);
+}
+
+.mobile-dock-title.is-challenge {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #dcffe9;
 }
 
 .mobile-dock-status {
@@ -2058,7 +2077,7 @@ kbd {
   color: var(--green-dim);
 }
 
-.mobile-dock-toggle {
+.mobile-dock-chevron {
   display: grid;
   place-items: center;
   width: 34px;
@@ -2067,7 +2086,6 @@ kbd {
   border-radius: 6px;
   background: rgba(125, 255, 178, 0.05);
   color: var(--green);
-  cursor: pointer;
 }
 
 .mobile-dock-body {
@@ -2094,7 +2112,9 @@ kbd {
 }
 
 .mobile-dock .palette > .panel-title,
-.mobile-dock .workshop .challenge-head {
+.mobile-dock .workshop .challenge-head,
+.mobile-dock .challenge h2,
+.mobile-dock .challenge .tagline {
   display: none;
 }
 

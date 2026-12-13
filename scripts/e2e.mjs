@@ -518,13 +518,13 @@ const viewport = await phone.evaluate(() => innerHeight)
 if (dockBefore.height < viewport * 0.25 || dockBefore.height > viewport * 0.35) {
   throw new Error(`El dock no arranca entre 25 % y 35 %: ${dockBefore.height}/${viewport}`)
 }
-await phone.locator('.mobile-dock-toggle').click()
+await phone.locator('.mobile-dock-head').click()
 await phone.waitForTimeout(250)
 const dockExpanded = await phone.locator('.mobile-dock').boundingBox()
 if (!dockExpanded || dockExpanded.height < viewport * 0.45) {
   throw new Error(`El dock no se expande al 50 %: ${JSON.stringify(dockExpanded)}`)
 }
-await phone.locator('.mobile-dock-toggle').click()
+await phone.locator('.mobile-dock-head').click()
 await phone.waitForTimeout(250)
 
 // Cambio de modo desde la barra inferior.
@@ -532,6 +532,12 @@ await phone.getByRole('button', { name: 'Reto', exact: true }).click()
 await phone.waitForTimeout(300)
 if (!/reto/i.test((await phone.locator('.mobile-nav-item.is-active').innerText()).trim())) {
   throw new Error('La pestaña Reto no se activó')
+}
+if ((await phone.locator('.mobile-dock-title').innerText()).trim() !== 'Primer contacto') {
+  throw new Error('La cabecera del dock no muestra el título del reto')
+}
+if ((await phone.locator('.mobile-dock-status').innerText()).trim() !== 'Cierra el circuito') {
+  throw new Error('La cabecera del dock no muestra el tagline del reto')
 }
 await phone.getByRole('button', { name: 'Taller', exact: true }).click()
 await phone.waitForTimeout(300)

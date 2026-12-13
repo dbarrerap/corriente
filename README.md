@@ -72,8 +72,8 @@ aparece un aviso temporal de 5 segundos; la pila existente se puede seguir rotan
 
 En móvil el layout es distinto: la parte superior es solo el tablero y la inferior es un
 **dock fijo** con tarjetas y navegación. El dock arranca al 30 % de la altura y se puede
-expandir al 50 %; contiene las pestañas **Reto**, **Taller**, **Piezas**, **Inspector** y
-**Más**. La barra superior de escritorio no se muestra. La pestaña contextual cambia entre
+expandir al 50 % tocando su cabecera; contiene las pestañas **Reto**, **Taller**, **Piezas**,
+**Inspector** y **Más**. En Reto, la cabecera muestra el título y el tagline del reto. La barra superior de escritorio no se muestra. La pestaña contextual cambia entre
 Retos y Taller, y Datos, la guía, reparar y reiniciar viven en **Más**. En escritorio y tablet
 se mantiene el layout anterior.
 
