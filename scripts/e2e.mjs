@@ -641,6 +641,34 @@ if (!footerVisible) {
 await phone.getByRole('button', { name: 'Cerrar', exact: true }).click()
 await phone.waitForTimeout(200)
 
+// Solo se permite una pila: la segunda colocación avisa con un modal de 5 s,
+// pero la pila existente se sigue pudiendo rotar.
+await phone.getByRole('button', { name: 'Pila', exact: true }).click()
+await tapPhoneCell(5, 4)
+await phone.waitForTimeout(1900)
+await tapPhoneCell(6, 4)
+await phone.locator('.battery-limit-modal').waitFor({ state: 'visible', timeout: 2000 })
+const batteryModalText = (await phone.locator('.battery-limit-modal').innerText()).toLowerCase()
+if (!batteryModalText.includes('solo se permite una batería')) {
+  throw new Error(`El aviso de fuente única no es claro: ${batteryModalText}`)
+}
+const batteryCount = await phone.evaluate(() => {
+  const raw = JSON.parse(localStorage.getItem('corriente.workshop.v1') ?? '{}')
+  return (raw.board?.cells ?? []).filter((cell) => cell?.kind === 'battery').length
+})
+if (batteryCount !== 1) {
+  throw new Error(`Se colocó más de una pila: ${batteryCount}`)
+}
+await phone.locator('.battery-limit-modal').waitFor({ state: 'hidden', timeout: 7000 })
+
+const batteryBeforeRotate = await phoneCell(5, 4)
+await tapPhoneCell(5, 4)
+await phone.waitForTimeout(1900)
+const batteryAfterRotate = await phoneCell(5, 4)
+if (batteryAfterRotate?.rot === batteryBeforeRotate?.rot) {
+  throw new Error(`La pila existente no se pudo rotar: ${JSON.stringify(batteryBeforeRotate)}`)
+}
+
 await phone.screenshot({ path: `${OUT}/19-movil.png`, fullPage: true })
 await phoneContext.close()
 

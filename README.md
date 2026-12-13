@@ -66,6 +66,9 @@ rota**. No hay vista previa. Para accionar un interruptor hay que elegir **Selec
 cualquier herramienta de componente solo coloca, rota o selecciona. La pila ya no cambia
 automáticamente a Cable al colocarla.
 
+Solo se admite **una pila por tablero**. Si intentas colocar una segunda, no se coloca y
+aparece un aviso temporal de 5 segundos; la pila existente se puede seguir rotando o borrando.
+
 En móvil, el panel de reto/taller y la paleta son colapsables: **toca la cabecera del panel**
 para expandirlo o colapsarlo. El reto arranca abierto, el taller y la paleta cerrados, y el
 inspector queda siempre expandido; el estado dura solo la sesión. Los componentes se colocan

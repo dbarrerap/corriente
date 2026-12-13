@@ -70,6 +70,7 @@ import WorkshopPanel from './ui/WorkshopPanel'
 import PrestigeModal from './ui/PrestigeModal'
 import SuccessModal from './ui/SuccessModal'
 import IntroSplash from './ui/IntroSplash'
+import BatteryLimitModal from './ui/BatteryLimitModal'
 import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
 
@@ -188,6 +189,7 @@ export default function App() {
   const [workshop, setWorkshop] = useState<WorkshopState>(boot.workshop)
   const [success, setSuccess] = useState(boot.challengeCompleted)
   const [successOpen, setSuccessOpen] = useState(false)
+  const [batteryLimitOpen, setBatteryLimitOpen] = useState(false)
   const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(() => {
     const best = boot.progress?.best[CHALLENGES[boot.index].id]
     return boot.challengeCompleted && best
@@ -744,6 +746,13 @@ export default function App() {
       }
       return
     }
+    if (
+      tool === 'battery' &&
+      engine.board.cells.some((candidate) => candidate?.kind === 'battery')
+    ) {
+      setBatteryLimitOpen(true)
+      return
+    }
     const cell: Cell = { kind: tool, rot }
     if (tool === 'switch') cell.closed = true
     if (tool === 'resistor') cell.value = 100
@@ -1203,6 +1212,11 @@ export default function App() {
         open={prestigeOpen}
         patents={workshop.patents}
         onClose={() => setPrestigeOpen(false)}
+      />
+
+      <BatteryLimitModal
+        open={batteryLimitOpen}
+        onClose={() => setBatteryLimitOpen(false)}
       />
 
       <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
