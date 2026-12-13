@@ -500,6 +500,12 @@ if ((await phone.locator('.topbar').count()) !== 0) {
 if ((await phone.locator('canvas.board').count()) !== 1) {
   throw new Error('El teléfono no montó el tablero')
 }
+if ((await phone.locator('.board-zoom-overlay').count()) !== 1) {
+  throw new Error('El teléfono no tiene el control de zoom sobre el grid')
+}
+if ((await phone.locator('.board-tools').count()) !== 0) {
+  throw new Error('El teléfono no debe reservar una fila para el zoom')
+}
 const navLabels = await phone.locator('.mobile-nav-item').allInnerTexts()
 if (navLabels.length !== 5) {
   throw new Error(`La barra inferior no tiene 5 secciones: ${JSON.stringify(navLabels)}`)

@@ -941,7 +941,7 @@ export default function App({ device }: { device: DeviceClass }) {
         </div>
       )}
 
-      {coarse && (
+      {coarse && !mobile && (
         <div className="board-tools" aria-label="Vista del tablero">
           <button
             type="button"
@@ -963,6 +963,30 @@ export default function App({ device }: { device: DeviceClass }) {
             +
           </button>
           <span className="board-tools-hint">Toca para colocar; toca otra vez para rotar</span>
+        </div>
+      )}
+
+      {mobile && coarse && (
+        <div className="board-zoom-overlay" aria-label="Vista del tablero">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => changeZoom(-1)}
+            disabled={zoom === ZOOM_STEPS[0]}
+            aria-label="Alejar tablero"
+          >
+            −
+          </button>
+          <span className="board-zoom-value">{String(zoom).replace('.', ',')}×</span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => changeZoom(1)}
+            disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+            aria-label="Acercar tablero"
+          >
+            +
+          </button>
         </div>
       )}
 
