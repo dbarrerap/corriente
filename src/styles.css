@@ -114,7 +114,7 @@ button {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 178px minmax(0, 1fr) 344px;
+  grid-template-columns: 344px minmax(0, 1fr) 344px;
   gap: 14px;
   padding: 14px 18px 18px;
 }
@@ -265,8 +265,11 @@ button {
 .tool-label {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   font-size: 12px;
   letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-value {
@@ -1836,7 +1839,7 @@ kbd {
 
 @media (max-width: 1180px) {
   .main {
-    grid-template-columns: 156px minmax(0, 1fr) 312px;
+    grid-template-columns: 312px minmax(0, 1fr) 312px;
   }
   .challenge h2 {
     font-size: 19px;
