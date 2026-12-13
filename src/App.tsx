@@ -61,7 +61,7 @@ import {
 } from './game/challengeStorage'
 import { summarize, type StudyRecord } from './game/study'
 import type { Board, Cell, Rot } from './sim/types'
-import { detectDevice } from './game/device'
+import type { DeviceClass } from './game/device'
 import BoardCanvas, { CELL } from './ui/BoardCanvas'
 import Palette, { type Tool } from './ui/Palette'
 import Inspector from './ui/Inspector'
@@ -71,6 +71,7 @@ import PrestigeModal from './ui/PrestigeModal'
 import SuccessModal from './ui/SuccessModal'
 import IntroSplash from './ui/IntroSplash'
 import BatteryLimitModal from './ui/BatteryLimitModal'
+import MobileDock, { type MobileTab } from './ui/MobileDock'
 import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
 
@@ -170,7 +171,7 @@ const HOTKEYS: Record<string, Tool> = {
   '0': 'erase',
 }
 
-export default function App() {
+export default function App({ device }: { device: DeviceClass }) {
   const [boot] = useState(loadBoot)
   const [initialStudy] = useState<StudyRecord>(() => initStudy())
   const [introOpen, setIntroOpen] = useState(() => !introHasBeenSeen())
@@ -204,7 +205,6 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
   const [prestigeOpen, setPrestigeOpen] = useState(false)
-  const [device] = useState(detectDevice)
   const isPhone = device === 'phone'
   const [coarse] = useState(
     () =>
@@ -220,9 +220,10 @@ export default function App() {
     return Math.max(200, Math.min(window.innerWidth - 36, cap))
   })
   const [rotateHint, setRotateHint] = useState(true)
-  const [challengeCollapsed, setChallengeCollapsed] = useState(false)
-  const [workshopCollapsed, setWorkshopCollapsed] = useState(isPhone)
-  const [paletteCollapsed, setPaletteCollapsed] = useState(isPhone)
+  const [mobileTab, setMobileTab] = useState<MobileTab>(
+    boot.mode === 'workshop' ? 'workshop' : 'challenge',
+  )
+  const [dockExpanded, setDockExpanded] = useState(false)
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
@@ -431,16 +432,21 @@ export default function App() {
     }
   }, [engine, engine.board.w, mode])
 
-  // Al completar un reto se abre el modal de victoria; en móvil también se
-  // expande el panel para que quede el contexto detrás del modal.
+  // Al completar un reto se abre el modal de victoria después de dejar ver
+  // brevemente el resultado de la validación.
   useEffect(() => {
     if (!success || mode !== 'challenges' || restoredCompletedRef.current) return
-    if (isPhone) setChallengeCollapsed(false)
     const timer = window.setTimeout(() => {
       setSuccessOpen(true)
     }, SUCCESS_MODAL_DELAY)
     return () => window.clearTimeout(timer)
-  }, [success, mode, isPhone])
+  }, [success, mode])
+
+  // En móvil, el dock sigue al modo activo cuando este cambia.
+  useEffect(() => {
+    if (!isPhone) return
+    setMobileTab(mode === 'workshop' ? 'workshop' : 'challenge')
+  }, [mode, isPhone])
 
   const goTo = useCallback(
     (
@@ -484,7 +490,6 @@ export default function App() {
           : null,
       )
       setLastReward(null)
-      if (isPhone) setChallengeCollapsed(false)
       if (saved) engine.setBoard(saved)
       else engine.load(target.start ?? [])
       progressStoreRef.current = touchIndex(progressStoreRef.current, clamped)
@@ -540,6 +545,24 @@ export default function App() {
     workshopLeft()
     goTo(challengeIndex, { saveCurrent: false })
   }, [challengeIndex, engine, goTo])
+
+  const openMobileTab = useCallback(
+    (tab: MobileTab) => {
+      if (tab === 'challenge') {
+        openChallenges()
+        setMobileTab('challenge')
+        return
+      }
+      if (tab === 'workshop') {
+        if (!workshopUnlocked) return
+        enterWorkshop()
+        setMobileTab('workshop')
+        return
+      }
+      setMobileTab(tab)
+    },
+    [enterWorkshop, openChallenges, workshopUnlocked],
+  )
 
   const buy = useCallback(
     (id: UpgradeId) => {
@@ -900,8 +923,352 @@ export default function App() {
     tone = 'warn'
   }
 
+  const renderStage = (mobile: boolean) => (
+    <section className={mobile ? 'stage mobile-stage' : 'stage'}>
+      {!mobile && coarse && rotateHint && (
+        <div className="rotate-hint" role="status">
+          <span>
+            Gira {isPhone ? 'el teléfono' : 'la tablet'} en horizontal para ver mejor el tablero.
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setRotateHint(false)}
+          >
+            Entendido
+          </button>
+        </div>
+      )}
+
+      {coarse && (
+        <div className="board-tools" aria-label="Vista del tablero">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => changeZoom(-1)}
+            disabled={zoom === ZOOM_STEPS[0]}
+            aria-label="Alejar tablero"
+          >
+            −
+          </button>
+          <span className="board-tools-value">{String(zoom).replace('.', ',')}×</span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => changeZoom(1)}
+            disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+            aria-label="Acercar tablero"
+          >
+            +
+          </button>
+          <span className="board-tools-hint">Toca para colocar; toca otra vez para rotar</span>
+        </div>
+      )}
+
+      <div className="board-scroll" ref={scrollRef}>
+        <div
+          className="board-scale"
+          style={{
+            width: `${boardSide * zoom}px`,
+            maxWidth: zoom === 1 ? '100%' : undefined,
+          }}
+        >
+          <div className="board-frame">
+            <BoardCanvas
+              engine={engine}
+              selected={selected}
+              coarse={coarse}
+              onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
+              onCellTap={(x, y) => placeAt(x, y)}
+              onCellDrag={dragAt}
+              onHover={(cell) =>
+                setHover((prev) =>
+                  prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell,
+                )
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {!mobile && (
+        <div
+          className={`statusbar tone-${tone}`}
+          style={
+            zoom === 1
+              ? { width: '100%', maxWidth: `${boardSide}px`, marginInline: 'auto' }
+              : undefined
+          }
+        >
+          <span className="status-dot" />
+          <span className="status-text">{status}</span>
+          <span className="status-meters">
+            {mode === 'workshop' && (
+              <span>
+                <b>{rateLabel}</b> ✦/s
+              </span>
+            )}
+            <span>
+              <b>{snap.nodes}</b> nodos
+            </span>
+            {(mode === 'workshop' ? activeTools.includes('probe') : CHALLENGES[challengeIndex].probe) ? (
+              <span>
+                <b>
+                  {snap.probeVoltage == null ? '—' : Math.abs(snap.probeVoltage).toFixed(2)}
+                </b>{' '}
+                V sonda
+              </span>
+            ) : (
+              <span>
+                <b>{Math.min(1.2, Math.max(...snap.brightness, 0)).toFixed(2)}</b> brillo
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+    </section>
+  )
+
+  const mobileTitle =
+    mobileTab === 'challenge'
+      ? 'Reto'
+      : mobileTab === 'workshop'
+        ? 'Taller'
+        : mobileTab === 'pieces'
+          ? 'Piezas'
+          : mobileTab === 'inspector'
+            ? 'Inspector'
+            : 'Más'
+
+  const challengePanel = (
+    <ChallengePanel
+      challenge={CHALLENGES[challengeIndex]}
+      index={challengeIndex}
+      total={CHALLENGES.length}
+      progress={progressRef.current}
+      success={success}
+      stats={runStats}
+      probeVoltage={snap.probeVoltage}
+      unlocked={unlocked}
+      workshopUnlocked={workshopUnlocked}
+      onWorkshop={enterWorkshop}
+      reward={lastReward}
+      onNext={() => goTo(challengeIndex + 1)}
+      onRestart={() => goTo(challengeIndex, { restart: true, saveCurrent: false })}
+      onSelect={goTo}
+      onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
+      onData={() => setDataOpen(true)}
+      collapsible={false}
+      collapsed={false}
+    />
+  )
+
+  const workshopPanel = (
+    <WorkshopPanel
+      workshop={workshop}
+      rate={liveRate}
+      onBuy={buy}
+      onPrestige={doPrestige}
+      onChallenges={openChallenges}
+      collapsible={false}
+      collapsed={false}
+    />
+  )
+
+  const inspectorPanel = (
+    <Inspector
+      cell={selectedCell}
+      readout={selectedReadout}
+      brightness={selectedBrightness}
+      onValue={(value) => {
+        if (!selected) return
+        ensureAttemptForCurrent()
+        engine.updateCell(selected.x, selected.y, { value })
+      }}
+      onToggle={() => {
+        if (!selected) return
+        ensureAttemptForCurrent()
+        engine.toggleSwitch(selected.x, selected.y)
+      }}
+      onRotate={rotate}
+      onDelete={() => {
+        if (selected) {
+          ensureAttemptForCurrent()
+          engine.erase(selected.x, selected.y)
+          setSelected(null)
+        }
+      }}
+    />
+  )
+
+  const overlays = (
+    <>
+      <DataPanel
+        open={dataOpen}
+        study={study}
+        summary={summary}
+        titles={TITLES}
+        onClose={() => setDataOpen(false)}
+        onSurvey={(survey) => {
+          submitSurvey(survey)
+          force()
+        }}
+        onReset={() => {
+          finishAttemptNow('left')
+          clearProgress()
+          clearWorkshop()
+          clearAllChallengeBoards()
+          progressStoreRef.current = emptyProgress()
+          resetStudy(studyContext())
+          firstLampSeenRef.current = false
+          productionSeenRef.current = false
+          const freshWorkshop = createWorkshop()
+          workshopRef.current = freshWorkshop
+          setWorkshop(freshWorkshop)
+          modeRef.current = 'challenges'
+          setMode('challenges')
+          setUnlocked(0)
+          setDataOpen(false)
+          setSuccessOpen(false)
+          resetIntro()
+          setIntroFirstTime(true)
+          setIntroOpen(true)
+          challengeDirtyRef.current = false
+          goTo(0, { restart: true, saveCurrent: false, startAttempt: false })
+        }}
+      />
+
+      <SuccessModal
+        open={successOpen}
+        challenge={CHALLENGES[challengeIndex]}
+        index={challengeIndex}
+        total={CHALLENGES.length}
+        stats={runStats}
+        reward={lastReward}
+        workshopUnlocked={workshopUnlocked}
+        onNext={() => {
+          setSuccessOpen(false)
+          goTo(challengeIndex + 1)
+        }}
+        onWorkshop={() => {
+          setSuccessOpen(false)
+          enterWorkshop()
+        }}
+        onData={() => {
+          setSuccessOpen(false)
+          setDataOpen(true)
+        }}
+        onClose={() => setSuccessOpen(false)}
+      />
+
+      <PrestigeModal
+        open={prestigeOpen}
+        patents={workshop.patents}
+        onClose={() => setPrestigeOpen(false)}
+      />
+
+      <BatteryLimitModal
+        open={batteryLimitOpen}
+        onClose={() => setBatteryLimitOpen(false)}
+      />
+
+      <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
+    </>
+  )
+
+  if (isPhone) {
+    return (
+      <div className="app mobile-app">
+        <main className="mobile-workspace">{renderStage(true)}</main>
+
+        <MobileDock
+          activeTab={mobileTab}
+          expanded={dockExpanded}
+          title={mobileTitle}
+          status={status}
+          tone={tone}
+          chispas={chispas}
+          rateLabel={rateLabel}
+          workshopUnlocked={workshopUnlocked}
+          onTab={openMobileTab}
+          onToggleExpanded={() => setDockExpanded((value) => !value)}
+        >
+          {mobileTab === 'challenge' && challengePanel}
+          {mobileTab === 'workshop' &&
+            (workshopUnlocked ? (
+              workshopPanel
+            ) : (
+              <p className="mobile-locked">
+                Completa el primer reto para desbloquear el taller.
+              </p>
+            ))}
+          {mobileTab === 'pieces' && (
+            <div className="mobile-pieces">
+              <Palette
+                tools={activeTools}
+                tool={tool}
+                coarse={coarse}
+                onTool={chooseTool}
+                onRotate={rotate}
+              />
+            </div>
+          )}
+          {mobileTab === 'inspector' && inspectorPanel}
+          {mobileTab === 'more' && (
+            <div className="mobile-more">
+              <button
+                type="button"
+                className="mobile-more-card"
+                onClick={() => setDataOpen(true)}
+              >
+                <b>Datos del playtest</b>
+                <span>Métricas, encuesta y descarga del JSON.</span>
+              </button>
+              <button type="button" className="mobile-more-card" onClick={openIntro}>
+                <b>Cómo jugar</b>
+                <span>Vuelve a abrir la presentación y el objetivo.</span>
+              </button>
+              <button
+                type="button"
+                className="mobile-more-card"
+                onClick={() => {
+                  if (modeRef.current === 'challenges') ensureAttemptForCurrent()
+                  engine.repair()
+                }}
+              >
+                <b>Reparar lámparas</b>
+                <span>Devuelve la vida a las lámparas fundidas.</span>
+              </button>
+              <button
+                type="button"
+                className="mobile-more-card danger"
+                onClick={() => {
+                  if (modeRef.current === 'workshop') {
+                    clearBoard()
+                  } else {
+                    setDataOpen(false)
+                    goTo(challengeIndex, { restart: true, saveCurrent: false })
+                  }
+                }}
+              >
+                <b>{mode === 'workshop' ? 'Limpiar tablero' : 'Reiniciar reto'}</b>
+                <span>
+                  {mode === 'workshop'
+                    ? 'Vacía el taller conservando mejoras y chispas.'
+                    : 'Empieza este reto desde cero.'}
+                </span>
+              </button>
+            </div>
+          )}
+        </MobileDock>
+
+        {overlays}
+      </div>
+    )
+  }
+
   return (
-    <div className={`app ${isPhone ? 'is-phone' : ''}`}>
+    <div className="app">
       <header className="topbar">
         <div className="brand">
           CORRIENTE<span className="brand-dot">_</span>
@@ -979,247 +1346,19 @@ export default function App() {
           tools={activeTools}
           tool={tool}
           coarse={coarse}
-          collapsible={isPhone}
-          collapsed={isPhone && paletteCollapsed}
-          onToggle={() => setPaletteCollapsed((v) => !v)}
           onTool={chooseTool}
           onRotate={rotate}
         />
 
-        <section className="stage">
-          {coarse && rotateHint && (
-            <div className="rotate-hint" role="status">
-              <span>Gira {isPhone ? 'el teléfono' : 'la tablet'} en horizontal para ver mejor el tablero.</span>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setRotateHint(false)}
-              >
-                Entendido
-              </button>
-            </div>
-          )}
-
-          {coarse && (
-            <div className="board-tools" aria-label="Vista del tablero">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => changeZoom(-1)}
-                disabled={zoom === ZOOM_STEPS[0]}
-                aria-label="Alejar tablero"
-              >
-                −
-              </button>
-              <span className="board-tools-value">
-                {String(zoom).replace('.', ',')}×
-              </span>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => changeZoom(1)}
-                disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-                aria-label="Acercar tablero"
-              >
-                +
-              </button>
-              <span className="board-tools-hint">
-                Toca para colocar; toca otra vez para rotar
-              </span>
-            </div>
-          )}
-
-          <div className="board-scroll" ref={scrollRef}>
-            <div
-              className="board-scale"
-              style={{
-                width: `${boardSide * zoom}px`,
-                maxWidth: zoom === 1 ? '100%' : undefined,
-              }}
-            >
-              <div className="board-frame">
-                <BoardCanvas
-                  engine={engine}
-                  selected={selected}
-                  coarse={coarse}
-                  onCellDown={(x, y, button) => placeAt(x, y, button === 2)}
-                  onCellTap={(x, y) => placeAt(x, y)}
-                  onCellDrag={dragAt}
-                  onHover={(cell) =>
-                    setHover((prev) =>
-                      prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell,
-                    )
-                  }
-                />
-              </div>
-            </div>
-          </div>
-          <div
-            className={`statusbar tone-${tone}`}
-            style={
-              zoom === 1
-                ? { width: '100%', maxWidth: `${boardSide}px`, marginInline: 'auto' }
-                : undefined
-            }
-          >
-            <span className="status-dot" />
-            <span className="status-text">{status}</span>
-            <span className="status-meters">
-              {mode === 'workshop' && (
-                <span>
-                  <b>{rateLabel}</b> ✦/s
-                </span>
-              )}
-              <span>
-                <b>{snap.nodes}</b> nodos
-              </span>
-              {(mode === 'workshop' ? activeTools.includes('probe') : CHALLENGES[challengeIndex].probe) ? (
-                <span>
-                  <b>
-                    {snap.probeVoltage == null ? '—' : Math.abs(snap.probeVoltage).toFixed(2)}
-                  </b>{' '}
-                  V sonda
-                </span>
-              ) : (
-                <span>
-                  <b>{Math.min(1.2, Math.max(...snap.brightness, 0)).toFixed(2)}</b> brillo
-                </span>
-              )}
-            </span>
-          </div>
-        </section>
+        {renderStage(false)}
 
         <aside className="sidebar">
-          {mode === 'workshop' ? (
-            <WorkshopPanel
-              workshop={workshop}
-              rate={liveRate}
-              collapsible={isPhone}
-              collapsed={isPhone && workshopCollapsed}
-              onToggle={() => setWorkshopCollapsed((v) => !v)}
-              onBuy={buy}
-              onPrestige={doPrestige}
-              onChallenges={openChallenges}
-            />
-          ) : (
-            <ChallengePanel
-              challenge={CHALLENGES[challengeIndex]}
-              index={challengeIndex}
-              total={CHALLENGES.length}
-              progress={progressRef.current}
-              success={success}
-              stats={runStats}
-              probeVoltage={snap.probeVoltage}
-              unlocked={unlocked}
-              workshopUnlocked={workshopUnlocked}
-              onWorkshop={enterWorkshop}
-              reward={lastReward}
-              onNext={() => goTo(challengeIndex + 1)}
-              onRestart={() => goTo(challengeIndex, { restart: true, saveCurrent: false })}
-              onSelect={goTo}
-              onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
-              onData={() => setDataOpen(true)}
-              collapsible={isPhone}
-              collapsed={isPhone && challengeCollapsed}
-              onToggle={() => setChallengeCollapsed((v) => !v)}
-            />
-          )}
-          <Inspector
-            cell={selectedCell}
-            readout={selectedReadout}
-            brightness={selectedBrightness}
-            onValue={(value) => {
-              if (!selected) return
-              ensureAttemptForCurrent()
-              engine.updateCell(selected.x, selected.y, { value })
-            }}
-            onToggle={() => {
-              if (!selected) return
-              ensureAttemptForCurrent()
-              engine.toggleSwitch(selected.x, selected.y)
-            }}
-            onRotate={rotate}
-            onDelete={() => {
-              if (selected) {
-                ensureAttemptForCurrent()
-                engine.erase(selected.x, selected.y)
-                setSelected(null)
-              }
-            }}
-          />
+          {mode === 'workshop' ? workshopPanel : challengePanel}
+          {inspectorPanel}
         </aside>
       </main>
 
-      <DataPanel
-        open={dataOpen}
-        study={study}
-        summary={summary}
-        titles={TITLES}
-        onClose={() => setDataOpen(false)}
-        onSurvey={(survey) => {
-          submitSurvey(survey)
-          force()
-        }}
-        onReset={() => {
-          finishAttemptNow('left')
-          clearProgress()
-          clearWorkshop()
-          clearAllChallengeBoards()
-          progressStoreRef.current = emptyProgress()
-          resetStudy(studyContext())
-          firstLampSeenRef.current = false
-          productionSeenRef.current = false
-          const freshWorkshop = createWorkshop()
-          workshopRef.current = freshWorkshop
-          setWorkshop(freshWorkshop)
-          modeRef.current = 'challenges'
-          setMode('challenges')
-          setUnlocked(0)
-          setDataOpen(false)
-          setSuccessOpen(false)
-          resetIntro()
-          setIntroFirstTime(true)
-          setIntroOpen(true)
-          challengeDirtyRef.current = false
-          goTo(0, { restart: true, saveCurrent: false, startAttempt: false })
-        }}
-      />
-
-      <SuccessModal
-        open={successOpen}
-        challenge={CHALLENGES[challengeIndex]}
-        index={challengeIndex}
-        total={CHALLENGES.length}
-        stats={runStats}
-        reward={lastReward}
-        workshopUnlocked={workshopUnlocked}
-        onNext={() => {
-          setSuccessOpen(false)
-          goTo(challengeIndex + 1)
-        }}
-        onWorkshop={() => {
-          setSuccessOpen(false)
-          enterWorkshop()
-        }}
-        onData={() => {
-          setSuccessOpen(false)
-          setDataOpen(true)
-        }}
-        onClose={() => setSuccessOpen(false)}
-      />
-
-      <PrestigeModal
-        open={prestigeOpen}
-        patents={workshop.patents}
-        onClose={() => setPrestigeOpen(false)}
-      />
-
-      <BatteryLimitModal
-        open={batteryLimitOpen}
-        onClose={() => setBatteryLimitOpen(false)}
-      />
-
-      <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
+      {overlays}
     </div>
   )
 }

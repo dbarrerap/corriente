@@ -114,7 +114,7 @@ const icon = await page.evaluate(async () => {
 })
 if (!icon.ok) throw new Error('El favicon no se sirve')
 
-// El móvil entra directamente al juego, con paneles colapsables.
+// El móvil entra directamente al shell con grid arriba y dock inferior.
 const phoneContext = await browser.newContext({ ...devices['iPhone 13'] })
 const phone = await phoneContext.newPage()
 phone.on('console', (msg) => {
@@ -128,23 +128,21 @@ if ((await phone.locator('.intro-screen').count()) !== 1) {
 }
 await phone.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
 await phone.waitForTimeout(250)
+if ((await phone.locator('.mobile-app').count()) !== 1) {
+  throw new Error('El teléfono no usa el layout móvil en producción')
+}
+if ((await phone.locator('.topbar').count()) !== 0) {
+  throw new Error('El layout móvil no debe mostrar la barra superior')
+}
 if ((await phone.locator('canvas.board').count()) !== 1) {
-  throw new Error('El teléfono no monta el juego en producción')
+  throw new Error('El teléfono no monta el tablero en producción')
 }
-if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
-  throw new Error('La paleta no arranca colapsada en producción')
+if ((await phone.locator('.mobile-nav-item').count()) !== 5) {
+  throw new Error('La barra inferior móvil no tiene 5 secciones')
 }
-if ((await phone.locator('.palette .panel-toggle').count()) !== 1) {
-  throw new Error('Falta el título colapsable de la paleta en producción')
+if (!/reto/i.test((await phone.locator('.mobile-nav-item.is-active').innerText()).trim())) {
+  throw new Error('El dock móvil no arranca en el reto')
 }
-if ((await phone.locator('.challenge .challenge-head.is-collapsible').count()) !== 1) {
-  throw new Error('Falta la cabecera colapsable del reto en producción')
-}
-await phone.locator('.challenge .challenge-head').click()
-if ((await phone.locator('.challenge.is-collapsed').count()) !== 1) {
-  throw new Error('La cabecera del reto no colapsó en producción')
-}
-await phone.locator('.challenge .challenge-head').click()
 await phoneContext.close()
 
 await browser.close()

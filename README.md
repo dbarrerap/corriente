@@ -3,7 +3,8 @@
 Prototipo jugable de un incremental de ingeniería: de un electrón a una instrucción.
 Esta primera entrega cubre la **era 0 (electricidad)**: circuitos básicos, ley de Ohm y el
 primer paso hacia la lógica. Está pensado para **escritorio, tablet y teléfono**, con un
-tablero cuadrado que se adapta a la pantalla y paneles colapsables en móvil.
+tablero cuadrado que se adapta a la pantalla. En móvil usa un shell propio: grid arriba y
+dock inferior de tarjetas con navegación.
 
 ## Qué hay
 
@@ -54,7 +55,7 @@ npm run analyze # agrega los JSON de la carpeta playtest/
 | Atajos de paleta | `1` seleccionar, `2` cable, `3` pila, `4` lámpara, `5` resistencia, `6` interruptor, `7` sonda, `0` borrar |
 | Medir una tensión | Elige Sonda y haz clic sobre un cable |
 | Reparar lámparas fundidas | Botón **Reparar** |
-| Ver la presentación | Botón **?** de la barra superior |
+| Ver la presentación | Botón **?** en escritorio/tablet; pestaña **Más** en móvil |
 
 En tablet el orden de lectura es **instrucciones, tablero, piezas, inspector**. El tablero
 arranca a 1×; en teléfono arranca a 2× para que las celdas sean cómodas. Con zoom hay que
@@ -69,10 +70,12 @@ automáticamente a Cable al colocarla.
 Solo se admite **una pila por tablero**. Si intentas colocar una segunda, no se coloca y
 aparece un aviso temporal de 5 segundos; la pila existente se puede seguir rotando o borrando.
 
-En móvil, el panel de reto/taller y la paleta son colapsables: **toca la cabecera del panel**
-para expandirlo o colapsarlo. El reto arranca abierto, el taller y la paleta cerrados, y el
-inspector queda siempre expandido; el estado dura solo la sesión. Los componentes se colocan
-entre las instrucciones y el tablero. En escritorio y tablet no hay paneles colapsables.
+En móvil el layout es distinto: la parte superior es solo el tablero y la inferior es un
+**dock fijo** con tarjetas y navegación. El dock arranca al 30 % de la altura y se puede
+expandir al 50 %; contiene las pestañas **Reto**, **Taller**, **Piezas**, **Inspector** y
+**Más**. La barra superior de escritorio no se muestra. La pestaña contextual cambia entre
+Retos y Taller, y Datos, la guía, reparar y reiniciar viven en **Más**. En escritorio y tablet
+se mantiene el layout anterior.
 
 En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y
@@ -80,10 +83,15 @@ patente. Ambos atajos se ignoran en el build de producción.
 
 ## Dispositivos
 
-CORRIENTE funciona en **escritorio, tablet y teléfono**. La clasificación de
-[`src/game/device.ts`](src/game/device.ts) ya no bloquea dispositivos: se usa para decidir el
-zoom inicial (2× en teléfono, 1× en tablet/escritorio) y si los paneles son colapsables (solo
-en teléfono). Un teléfono en horizontal sigue contando como teléfono.
+CORRIENTE funciona en **escritorio, tablet y teléfono**. `DeviceGate` clasifica el
+dispositivo y elige el shell:
+
+- **teléfono** → grid arriba y dock inferior;
+- **tablet/escritorio** → layout de tres columnas y paneles laterales.
+
+La clasificación de [`src/game/device.ts`](src/game/device.ts) también decide el zoom inicial
+(2× en teléfono, 1× en tablet/escritorio). Un teléfono en horizontal sigue contando como
+teléfono.
 
 El tablero es cuadrado y se dimensiona así:
 
@@ -169,8 +177,10 @@ src/game/       Retos como datos + validación + playtest + economía
   study.ts      Modelo puro del estudio: eventos, intentos y métricas
   telemetry.ts  Ciclo de sesión y almacenamiento en localStorage
   progress.ts   Progreso persistente y mejores tiempos
-  device.ts     Clasificación para zoom y paneles móviles
+  device.ts     Clasificación de dispositivo para elegir el shell
 src/ui/         Canvas del tablero, paleta, inspector y paneles
+  DeviceGate.tsx Elige el shell móvil o el de escritorio/tablet
+  MobileDock.tsx Grid de tarjetas, pestañas y navegación inferior móvil
   IntroSplash.tsx Presentación y objetivo del primer arranque
   WorkshopPanel.tsx Producción, mejoras y patente
   PrestigeModal.tsx Cierre de run y aviso de la era 1
@@ -216,14 +226,16 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - La economía es **fina y física**: la producción sale de la potencia real de las lámparas y
   las mejoras multiplican esa base. No hay multiplicadores que trivialicen los retos.
 - La patente es **suave**: conserva el tablero para que la segunda run empiece en segundos.
-- **Móvil soportado**: sin bloqueo de dispositivo. El teléfono usa el mismo motor, con zoom 2× y paneles
-  colapsables; la clasificación de dispositivo solo decide esos valores de arranque.
+- **Móvil soportado**: `DeviceGate` enruta el teléfono al shell móvil (grid + dock) y mantiene
+  el layout actual en tablet/escritorio. La clasificación solo decide el shell y el zoom.
 - **Rejilla 15×15**: tablero cuadrado de 50 px por celda (750×750 nativo). En escritorio se
-  limita por la altura disponible; en móvil manda el ancho y la página se desplaza.
+  limita por la altura disponible; en móvil ocupa la zona superior del shell y se desplaza
+  dentro de ella.
 - **Interacción directa**: primer toque coloca, segundo toque en el mismo componente lo rota.
   El interruptor se acciona solo con **Seleccionar**; la pila no cambia de herramienta.
-- **Paneles de sesión**: en teléfono, reto/taller y paleta se colapsan; el inspector queda
-  siempre abierto. El estado no se persiste: al recargar vuelven los valores por defecto.
+- **Dock móvil**: grid arriba y panel inferior con tarjetas, 30 % por defecto y 50 % expandido.
+  Pestañas Reto, Taller, Piezas, Inspector y Más. El tablero conserva pan/zoom; la página no
+  scrollea en móvil. El estado del dock dura solo la sesión.
 - Los tableros de taller guardados con 26×15 o 17×10 se trasladan al 15×15 al cargar si el
   circuito cabe; si no cabe, se conservan intactos para no recortarlo.
 - Solo era 0 jugable. La era 1 (transistor) aparece como teaser tras la primera patente.
@@ -231,7 +243,7 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 ## Siguiente paso sugerido
 
 Probar el bucle con 2 personas en escritorio, tablet y teléfono y ejecutar el protocolo de
-5 testers.
+5 testers, prestando especial atención al dock móvil.
 Mira el tiempo hasta el primer «aha», el reto 2 sin pista, la entrada al taller, la primera
 mejora y la primera patente. Con esos datos se decide si la capa fina basta para sostener la
 sesión de 15 minutos o si hace falta más contenido antes de construir la era 1.

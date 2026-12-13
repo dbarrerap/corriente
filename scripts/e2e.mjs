@@ -437,7 +437,7 @@ if ((await tablet.locator('.board-tools-value').innerText()).trim() !== '1×') {
   throw new Error('El tablero en tablet no arranca a 1×')
 }
 if ((await tablet.locator('.panel-toggle').count()) !== 0) {
-  throw new Error('La tablet no debería tener paneles colapsables')
+  throw new Error('La tablet no debería tener el dock móvil')
 }
 
 await tablet.getByRole('button', { name: 'Lámpara', exact: true }).click()
@@ -478,7 +478,7 @@ if ((await tablet.locator('.place-preview').count()) !== 0) {
 await tablet.screenshot({ path: `${OUT}/16-tablet-tactil.png`, fullPage: true })
 await tabletContext.close()
 
-// Teléfono: sin gate, paneles colapsables solo en móvil y colocación directa.
+// Teléfono: grid arriba y dock inferior con navegación y tarjetas.
 const phoneContext = await browser.newContext({ ...devices['iPhone 13'] })
 const phone = await phoneContext.newPage()
 phone.on('console', (msg) => {
@@ -494,61 +494,55 @@ await phone.addInitScript(() => {
 await phone.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
 await phone.waitForTimeout(500)
 await dismissIntro(phone)
+
+if ((await phone.locator('.mobile-app').count()) !== 1) {
+  throw new Error('El teléfono no usa el shell móvil')
+}
+if ((await phone.locator('.topbar').count()) !== 0) {
+  throw new Error('El shell móvil no debe mostrar la barra superior de escritorio')
+}
 if ((await phone.locator('canvas.board').count()) !== 1) {
-  throw new Error('El teléfono no montó el juego')
+  throw new Error('El teléfono no montó el tablero')
 }
-if ((await phone.locator('.palette.is-collapsed').count()) !== 1) {
-  throw new Error('La paleta no arranca colapsada en el teléfono')
+const navLabels = await phone.locator('.mobile-nav-item').allInnerTexts()
+if (navLabels.length !== 5) {
+  throw new Error(`La barra inferior no tiene 5 secciones: ${JSON.stringify(navLabels)}`)
 }
-if ((await phone.locator('.workshop.is-collapsed').count()) !== 1) {
-  throw new Error('El taller no arranca colapsado en el teléfono')
+const activeTab = (await phone.locator('.mobile-nav-item.is-active').innerText()).trim()
+if (!/taller/i.test(activeTab)) {
+  throw new Error(`El dock no arranca en Taller: ${activeTab}`)
 }
-if ((await phone.locator('.palette .panel-toggle').count()) !== 1) {
-  throw new Error('La paleta no tiene su título como toggle')
+const dockBefore = await phone.locator('.mobile-dock').boundingBox()
+if (!dockBefore) throw new Error('No se encontró el dock móvil')
+const viewport = await phone.evaluate(() => innerHeight)
+if (dockBefore.height < viewport * 0.25 || dockBefore.height > viewport * 0.35) {
+  throw new Error(`El dock no arranca entre 25 % y 35 %: ${dockBefore.height}/${viewport}`)
 }
-if ((await phone.locator('.workshop .panel-title-toggle').count()) !== 1) {
-  throw new Error('El taller no tiene su título como toggle')
+await phone.locator('.mobile-dock-toggle').click()
+await phone.waitForTimeout(250)
+const dockExpanded = await phone.locator('.mobile-dock').boundingBox()
+if (!dockExpanded || dockExpanded.height < viewport * 0.45) {
+  throw new Error(`El dock no se expande al 50 %: ${JSON.stringify(dockExpanded)}`)
 }
-if ((await phone.locator('.inspector .panel-toggle').count()) !== 0) {
-  throw new Error('El inspector no debe colapsarse')
-}
+await phone.locator('.mobile-dock-toggle').click()
+await phone.waitForTimeout(250)
 
-const phoneOrder = await phone.evaluate(() => {
-  const top = (selector) => {
-    const element = document.querySelector(selector)
-    return element ? element.getBoundingClientRect().top + window.scrollY : null
-  }
-  return {
-    workshop: top('.workshop'),
-    palette: top('.palette'),
-    stage: top('.stage'),
-    inspector: top('.inspector'),
-  }
-})
-if (
-  phoneOrder.workshop == null ||
-  phoneOrder.palette == null ||
-  phoneOrder.stage == null ||
-  phoneOrder.inspector == null ||
-  !(phoneOrder.workshop < phoneOrder.palette && phoneOrder.palette < phoneOrder.stage && phoneOrder.stage < phoneOrder.inspector)
-) {
-  throw new Error(`El orden móvil no es taller, componentes, tablero, inspector: ${JSON.stringify(phoneOrder)}`)
+// Cambio de modo desde la barra inferior.
+await phone.getByRole('button', { name: 'Reto', exact: true }).click()
+await phone.waitForTimeout(300)
+if (!/reto/i.test((await phone.locator('.mobile-nav-item.is-active').innerText()).trim())) {
+  throw new Error('La pestaña Reto no se activó')
 }
+await phone.getByRole('button', { name: 'Taller', exact: true }).click()
+await phone.waitForTimeout(300)
 
-await phone.locator('.workshop .panel-title-toggle').click()
-if ((await phone.locator('.workshop.is-collapsed').count()) !== 0) {
-  throw new Error('El taller no se expandió en el teléfono')
-}
-await phone.locator('.workshop .panel-title-toggle').click()
-
-await phone.locator('.palette .panel-toggle').click()
-if ((await phone.locator('.palette.is-collapsed').count()) !== 0) {
-  throw new Error('La paleta no se expandió')
+// Piezas: la paleta vive dentro del dock.
+await phone.getByRole('button', { name: 'Piezas', exact: true }).click()
+await phone.waitForTimeout(200)
+if ((await phone.locator('.mobile-dock .palette').count()) !== 1) {
+  throw new Error('La paleta no está en el dock de Piezas')
 }
 await phone.getByRole('button', { name: 'Lámpara', exact: true }).click()
-if ((await phone.locator('.palette.is-collapsed').count()) !== 0) {
-  throw new Error('La paleta se cerró al elegir una herramienta')
-}
 
 const phoneCell = async (x, y) => {
   return phone.evaluate(({ x, y }) => {
@@ -608,8 +602,17 @@ if (phoneSwitch?.rot === switchRot || phoneSwitch?.closed !== false) {
   throw new Error(`Interruptor no rotó sin accionar: ${JSON.stringify(phoneSwitch)}`)
 }
 
-// El panel de datos debe caber en el viewport y poder desplazarse hasta el final.
-await phone.getByRole('button', { name: 'Datos', exact: true }).click()
+// Inspector dentro del dock.
+await phone.getByRole('button', { name: 'Inspector', exact: true }).click()
+await phone.waitForTimeout(200)
+if ((await phone.locator('.mobile-dock .inspector').count()) !== 1) {
+  throw new Error('El inspector no está en el dock')
+}
+
+// El panel de datos se abre desde Más y se puede desplazar hasta el final.
+await phone.getByRole('button', { name: 'Más', exact: true }).click()
+await phone.waitForTimeout(200)
+await phone.getByRole('button', { name: /Datos del playtest/ }).click()
 await phone.waitForTimeout(300)
 const panelBefore = await phone.evaluate(() => {
   const panel = document.querySelector('.data-panel')
@@ -641,8 +644,9 @@ if (!footerVisible) {
 await phone.getByRole('button', { name: 'Cerrar', exact: true }).click()
 await phone.waitForTimeout(200)
 
-// Solo se permite una pila: la segunda colocación avisa con un modal de 5 s,
-// pero la pila existente se sigue pudiendo rotar.
+// Solo se permite una pila: la segunda colocación avisa con un modal de 5 s.
+await phone.getByRole('button', { name: 'Piezas', exact: true }).click()
+await phone.waitForTimeout(200)
 await phone.getByRole('button', { name: 'Pila', exact: true }).click()
 await tapPhoneCell(5, 4)
 await phone.waitForTimeout(1900)
@@ -669,7 +673,9 @@ if (batteryAfterRotate?.rot === batteryBeforeRotate?.rot) {
   throw new Error(`La pila existente no se pudo rotar: ${JSON.stringify(batteryBeforeRotate)}`)
 }
 
-await phone.screenshot({ path: `${OUT}/19-movil.png`, fullPage: true })
+await phone.getByRole('button', { name: 'Taller', exact: true }).click()
+await phone.waitForTimeout(200)
+await phone.screenshot({ path: `${OUT}/19-movil.png` })
 await phoneContext.close()
 
 await browser.close()
@@ -679,5 +685,5 @@ if (errors.length) {
   process.exit(1)
 }
 console.log(
-  'OK: retos, taller, patente, tablet, móvil, paneles colapsables, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
+  'OK: retos, taller, patente, tablet, móvil, dock, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
 )
