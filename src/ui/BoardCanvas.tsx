@@ -277,6 +277,7 @@ export default function BoardCanvas({
     <canvas
       ref={canvasRef}
       className="board"
+      data-tour="board"
       style={{
         aspectRatio: `${engine.board.w} / ${engine.board.h}`,
         touchAction: coarse ? 'pan-x pan-y' : 'none',

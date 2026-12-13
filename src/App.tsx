@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Engine } from './sim/engine'
 import {
   CHALLENGES,
@@ -72,6 +72,8 @@ import SuccessModal from './ui/SuccessModal'
 import IntroSplash from './ui/IntroSplash'
 import BatteryLimitModal from './ui/BatteryLimitModal'
 import MobileDock, { type MobileTab } from './ui/MobileDock'
+import TourOverlay, { type TourStep } from './ui/TourOverlay'
+import { markTourSeen, resetTour, tourHasBeenSeen } from './game/tour'
 import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
 
@@ -225,6 +227,9 @@ export default function App({ device }: { device: DeviceClass }) {
     boot.mode === 'workshop' ? 'workshop' : 'challenge',
   )
   const [dockExpanded, setDockExpanded] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const [tourStep, setTourStep] = useState(0)
+  const tourDismissedRef = useRef(false)
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
@@ -564,6 +569,102 @@ export default function App({ device }: { device: DeviceClass }) {
     },
     [enterWorkshop, openChallenges, workshopUnlocked],
   )
+
+  const tourSteps = useMemo<TourStep[]>(() => {
+    const pickBattery: TourStep = {
+      id: 'pick-battery',
+      target: '[data-tour="tool-battery"]',
+      title: 'La paleta de piezas',
+      body: 'Cada pieza se elige desde aquí. Empieza por la Pila: es la fuente del circuito.',
+    }
+    const placeBattery: TourStep = {
+      id: 'place-battery',
+      target: '[data-tour="board"]',
+      title: 'Coloca la pila',
+      body: 'Toca una celda libre del tablero. La pieza se coloca al instante; un segundo toque la rota.',
+    }
+    const pickLamp: TourStep = {
+      id: 'pick-lamp',
+      target: '[data-tour="tool-lamp"]',
+      title: 'Añade una lámpara',
+      body: 'Cambia de herramienta y elige Lámpara. La paleta sigue abierta para que puedas cambiar rápido.',
+    }
+    const placeLamp: TourStep = {
+      id: 'place-lamp',
+      target: '[data-tour="board"]',
+      title: 'Coloca la lámpara',
+      body: 'Toca otra celda. El objetivo del reto es que esta lámpara emita luz.',
+    }
+    const pickWire: TourStep = {
+      id: 'pick-wire',
+      target: '[data-tour="tool-wire"]',
+      title: 'Tiende los cables',
+      body: isPhone
+        ? 'Elige Cable y toca las celdas del camino: el tablero está pensado para colocación directa en móvil.'
+        : 'Elige Cable y arrastra por el tablero para tender el camino del circuito.',
+    }
+    const closeCircuit: TourStep = {
+      id: 'close-loop',
+      target: '[data-tour="board"]',
+      title: 'Cierra el circuito',
+      body: 'Une el positivo de la pila con la lámpara y vuelve al negativo. Si la lámpara brilla, el reto se completa.',
+    }
+    const finish: TourStep = {
+      id: 'finish',
+      target: '[data-tour="board"]',
+      title: 'Ese es el bucle',
+      body: 'Ya conoces colocar, rotar y cablear. Si una lámpara se funde, usa Reparar; el taller produce chispas mientras experimentas.',
+    }
+    if (isPhone) {
+      return [
+        {
+          id: 'open-pieces',
+          target: '[data-tour="tab-pieces"]',
+          title: 'Abre Piezas',
+          body: 'El dock inferior guarda las herramientas. Toca Piezas para ver los componentes disponibles.',
+        },
+        pickBattery,
+        placeBattery,
+        pickLamp,
+        placeLamp,
+        pickWire,
+        closeCircuit,
+        finish,
+      ]
+    }
+    return [pickBattery, placeBattery, pickLamp, placeLamp, pickWire, closeCircuit, finish]
+  }, [isPhone])
+
+  const finishTour = useCallback(() => {
+    tourDismissedRef.current = true
+    markTourSeen()
+    setTourOpen(false)
+    setTourStep(0)
+  }, [])
+
+  useEffect(() => {
+    if (introOpen || tourOpen || tourDismissedRef.current) return
+    if (tourHasBeenSeen()) return
+    if (boot.mode !== 'challenges' || challengeIndex !== 0 || unlocked > 0 || success) return
+    setTourStep(0)
+    setTourOpen(true)
+  }, [introOpen, tourOpen, boot.mode, challengeIndex, unlocked, success])
+
+  useEffect(() => {
+    if (!tourOpen || !isPhone) return
+    const step = tourSteps[tourStep]
+    if (!step) return
+    if (step.id !== 'open-pieces' && step.target.includes('tool-') && mobileTab !== 'pieces') {
+      setMobileTab('pieces')
+    }
+  }, [tourOpen, tourStep, isPhone, mobileTab, tourSteps])
+
+  useEffect(() => {
+    if (!tourOpen) return
+    if (introOpen || mode !== 'challenges' || challengeIndex !== 0 || success) {
+      finishTour()
+    }
+  }, [tourOpen, introOpen, mode, challengeIndex, success, finishTour])
 
   const buy = useCallback(
     (id: UpgradeId) => {
@@ -1151,6 +1252,10 @@ export default function App({ device }: { device: DeviceClass }) {
           setDataOpen(false)
           setSuccessOpen(false)
           resetIntro()
+          resetTour()
+          tourDismissedRef.current = false
+          setTourOpen(false)
+          setTourStep(0)
           setIntroFirstTime(true)
           setIntroOpen(true)
           challengeDirtyRef.current = false
@@ -1193,6 +1298,16 @@ export default function App({ device }: { device: DeviceClass }) {
       />
 
       <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
+
+      <TourOverlay
+        open={tourOpen}
+        steps={tourSteps}
+        index={tourStep}
+        onPrev={() => setTourStep((step) => Math.max(0, step - 1))}
+        onNext={() => setTourStep((step) => Math.min(tourSteps.length - 1, step + 1))}
+        onFinish={finishTour}
+        onSkip={finishTour}
+      />
     </>
   )
 

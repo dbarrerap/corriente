@@ -87,6 +87,7 @@ export default function MobileDock({
               key={tab.id}
               type="button"
               className={`mobile-nav-item ${activeTab === tab.id ? 'is-active' : ''}`}
+              data-tour={`tab-${tab.id}`}
               aria-current={activeTab === tab.id ? 'page' : undefined}
               disabled={disabled}
               onClick={() => onTab(tab.id)}

@@ -28,6 +28,13 @@ async function dismissIntro(target) {
   await target.waitForTimeout(250)
 }
 
+async function dismissTour(target) {
+  const card = target.locator('.tour-card')
+  if ((await card.count()) === 0) return
+  await card.getByRole('button', { name: 'Saltar tour' }).click()
+  await target.waitForTimeout(200)
+}
+
 await mkdir(OUT, { recursive: true })
 await page.goto(URL, { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
@@ -40,6 +47,27 @@ if (!introText.includes('objetivo') || !introText.includes('era 0')) {
 }
 await page.screenshot({ path: `${OUT}/00-intro.png` })
 await dismissIntro(page)
+
+const tour = page.locator('.tour-card')
+if ((await tour.count()) !== 1) {
+  throw new Error('El tour del reto 1 no arranca tras la introducción')
+}
+const tourFirst = await tour.innerText()
+if (!/paleta de piezas/i.test(tourFirst) || !/1 \/ 7/.test(tourFirst)) {
+  throw new Error(`El tour no empieza en la paleta: ${tourFirst}`)
+}
+await page.screenshot({ path: `${OUT}/01-tour.png` })
+await tour.getByRole('button', { name: /Siguiente/ }).click()
+await page.waitForTimeout(250)
+if (!/coloca la pila/i.test(await page.locator('.tour-card h3').innerText())) {
+  throw new Error('El tour no avanza al paso de colocar la pila')
+}
+await tour.getByRole('button', { name: 'Anterior' }).click()
+await page.waitForTimeout(200)
+if (!/paleta de piezas/i.test(await page.locator('.tour-card h3').innerText())) {
+  throw new Error('El tour no permite volver al paso anterior')
+}
+await dismissTour(page)
 await page.screenshot({ path: `${OUT}/01-inicio.png` })
 
 const canvas = page.locator('canvas.board')
@@ -389,6 +417,7 @@ if ((await page.locator('.intro-screen').count()) !== 1) {
   throw new Error('Borrar datos no volvió a mostrar la presentación')
 }
 await dismissIntro(page)
+await dismissTour(page)
 const clearedPanel = await page.locator('.challenge').innerText()
 if (!clearedPanel.toLowerCase().includes('primer contacto')) {
   throw new Error(`Borrar datos no reinició la partida: ${clearedPanel}`)
@@ -404,6 +433,7 @@ tablet.on('pageerror', (err) => errors.push(String(err)))
 await tablet.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
 await tablet.waitForTimeout(600)
 await dismissIntro(tablet)
+await dismissTour(tablet)
 
 const order = await tablet.evaluate(() => {
   const top = (selector) => {
@@ -490,6 +520,7 @@ await phone.addInitScript(() => {
 await phone.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
 await phone.waitForTimeout(500)
 await dismissIntro(phone)
+await dismissTour(phone)
 
 if ((await phone.locator('.mobile-app').count()) !== 1) {
   throw new Error('El teléfono no usa el shell móvil')
@@ -707,5 +738,5 @@ if (errors.length) {
   process.exit(1)
 }
 console.log(
-  'OK: retos, taller, patente, tablet, móvil, dock, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
+  'OK: retos, taller, patente, tablet, móvil, tour, dock, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
 )

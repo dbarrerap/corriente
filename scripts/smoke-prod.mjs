@@ -25,6 +25,11 @@ if ((await page.locator('.intro-screen').count()) !== 1) {
 }
 await page.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
 await page.waitForTimeout(250)
+if ((await page.locator('.tour-card').count()) !== 1) {
+  throw new Error('El tour del reto 1 no aparece en producción')
+}
+await page.getByRole('button', { name: 'Saltar tour' }).click()
+await page.waitForTimeout(200)
 const title = await page.locator('.challenge h2').innerText()
 if (title.trim() !== 'Primer contacto') throw new Error(`Título inesperado: ${title}`)
 
@@ -128,6 +133,11 @@ if ((await phone.locator('.intro-screen').count()) !== 1) {
 }
 await phone.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
 await phone.waitForTimeout(250)
+if ((await phone.locator('.tour-card').count()) !== 1) {
+  throw new Error('El tour móvil no aparece en producción')
+}
+await phone.getByRole('button', { name: 'Saltar tour' }).click()
+await phone.waitForTimeout(200)
 if ((await phone.locator('.mobile-app').count()) !== 1) {
   throw new Error('El teléfono no usa el layout móvil en producción')
 }
@@ -148,5 +158,5 @@ await phoneContext.close()
 await browser.close()
 if (errors.length) throw new Error(`Errores de consola:\n${errors.join('\n')}`)
 console.log(
-  'OK: build de producción, progreso, estudio, retoma y móvil verificados.',
+  'OK: build de producción, progreso, estudio, retoma, tour y móvil verificados.',
 )

@@ -93,6 +93,7 @@ export default function Palette({
                   <button
                     type="button"
                     className={`tool ${tool === item ? 'is-active' : ''}`}
+                    data-tour={`tool-${item}`}
                     aria-expanded={configurable ? tool === item : undefined}
                     aria-controls={configurable ? 'resistor-config' : undefined}
                     onClick={() => onTool(item)}
