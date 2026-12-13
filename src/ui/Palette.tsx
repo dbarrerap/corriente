@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { RESISTOR_PRESETS } from '../sim/engine'
 import type { ChallengeTool } from '../game/challenges'
 import SymbolIcon from './SymbolIcon'
 
@@ -34,6 +36,8 @@ interface Props {
   onToggle?: () => void
   onTool: (tool: Tool) => void
   onRotate: () => void
+  resistorValue: number
+  onResistorValue: (value: number) => void
 }
 
 export default function Palette({
@@ -45,8 +49,21 @@ export default function Palette({
   onToggle,
   onTool,
   onRotate,
+  resistorValue,
+  onResistorValue,
 }: Props) {
   const list: Tool[] = ['select', ...tools, 'erase']
+  const resistorRowRef = useRef<HTMLDivElement | null>(null)
+
+  // Al activar Resistencia, la fila se expande y se trae a la vista.
+  useEffect(() => {
+    if (tool !== 'resistor') return
+    const frame = requestAnimationFrame(() => {
+      resistorRowRef.current?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [tool])
+
   return (
     <aside className={`panel palette ${collapsed ? 'is-collapsed' : ''}`}>
       {collapsible ? (
@@ -64,30 +81,66 @@ export default function Palette({
       )}
       {!collapsed && (
         <>
-      <div className="palette-list">
-        {list.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`tool ${tool === item ? 'is-active' : ''}`}
-            onClick={() => onTool(item)}
-          >
-            <span className="tool-icon">
-              <SymbolIcon kind={item} />
-            </span>
-            <span className="tool-label">{LABEL[item]}</span>
-            <span className="tool-key">{HOTKEY[item]}</span>
+          <div className="palette-list">
+            {list.map((item) => {
+              const configurable = item === 'resistor'
+              return (
+                <div
+                  key={item}
+                  className={`tool-item ${configurable ? 'is-configurable' : ''}`}
+                  ref={configurable ? resistorRowRef : undefined}
+                >
+                  <button
+                    type="button"
+                    className={`tool ${tool === item ? 'is-active' : ''}`}
+                    aria-expanded={configurable ? tool === item : undefined}
+                    aria-controls={configurable ? 'resistor-config' : undefined}
+                    onClick={() => onTool(item)}
+                  >
+                    <span className="tool-icon">
+                      <SymbolIcon kind={item} />
+                    </span>
+                    <span className="tool-label">{LABEL[item]}</span>
+                    {configurable && (
+                      <span className="tool-value">{resistorValue} Ω</span>
+                    )}
+                    <span className="tool-key">{HOTKEY[item]}</span>
+                    {configurable && (
+                      <span className="tool-chevron" aria-hidden="true">
+                        {tool === item ? '▾' : '▸'}
+                      </span>
+                    )}
+                  </button>
+
+                  {configurable && tool === item && (
+                    <div className="tool-config" id="resistor-config">
+                      <span className="tool-config-label">Próxima resistencia</span>
+                      <div className="resistor-presets">
+                        {RESISTOR_PRESETS.map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={`resistor-preset ${resistorValue === value ? 'is-active' : ''}`}
+                            onClick={() => onResistorValue(value)}
+                          >
+                            {value}Ω
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <button type="button" className="btn btn-ghost rotate-btn" onClick={onRotate}>
+            Rotar <kbd>R</kbd>
           </button>
-        ))}
-      </div>
-      <button type="button" className="btn btn-ghost rotate-btn" onClick={onRotate}>
-        Rotar <kbd>R</kbd>
-      </button>
-      <p className="palette-note">
-        {coarse
-          ? 'Toca para colocar. Toca otra vez la misma pieza para rotarla. Usa Seleccionar para accionar un interruptor.'
-          : 'Arrastra para tender cable. Clic derecho borra. Con Seleccionar, clic en un interruptor lo abre o cierra.'}
-      </p>
+          <p className="palette-note">
+            {coarse
+              ? 'Toca para colocar. Toca otra vez la misma pieza para rotarla. Usa Seleccionar para accionar un interruptor.'
+              : 'Arrastra para tender cable. Clic derecho borra. Con Seleccionar, clic en un interruptor lo abre o cierra.'}
+          </p>
         </>
       )}
     </aside>

@@ -200,6 +200,7 @@ export default function App({ device }: { device: DeviceClass }) {
   const [lastReward, setLastReward] = useState<number | null>(null)
   const [tool, setTool] = useState<Tool>(boot.mode === 'workshop' ? 'select' : boot.index === 0 ? 'battery' : 'select')
   const [rot, setRot] = useState<Rot>(0)
+  const [resistorValue, setResistorValue] = useState(100)
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -778,7 +779,7 @@ export default function App({ device }: { device: DeviceClass }) {
     }
     const cell: Cell = { kind: tool, rot }
     if (tool === 'switch') cell.closed = true
-    if (tool === 'resistor') cell.value = 100
+    if (tool === 'resistor') cell.value = resistorValue
     ensureAttemptForCurrent()
     engine.place(x, y, cell)
     if (tool !== 'wire' && modeRef.current === 'challenges') {
@@ -1080,11 +1081,6 @@ export default function App({ device }: { device: DeviceClass }) {
       cell={selectedCell}
       readout={selectedReadout}
       brightness={selectedBrightness}
-      onValue={(value) => {
-        if (!selected) return
-        ensureAttemptForCurrent()
-        engine.updateCell(selected.x, selected.y, { value })
-      }}
       onToggle={() => {
         if (!selected) return
         ensureAttemptForCurrent()
@@ -1211,6 +1207,8 @@ export default function App({ device }: { device: DeviceClass }) {
                 coarse={coarse}
                 onTool={chooseTool}
                 onRotate={rotate}
+                resistorValue={resistorValue}
+                onResistorValue={setResistorValue}
               />
             </div>
           )}
@@ -1349,6 +1347,8 @@ export default function App({ device }: { device: DeviceClass }) {
           coarse={coarse}
           onTool={chooseTool}
           onRotate={rotate}
+          resistorValue={resistorValue}
+          onResistorValue={setResistorValue}
         />
 
         {renderStage(false)}

@@ -70,6 +70,10 @@ automáticamente a Cable al colocarla.
 Solo se admite **una pila por tablero**. Si intentas colocar una segunda, no se coloca y
 aparece un aviso temporal de 5 segundos; la pila existente se puede seguir rotando o borrando.
 
+En **Piezas**, la fila de Resistencia se expande para elegir el valor de la **próxima**
+resistencia. Una resistencia ya colocada es inmutable: para cambiar su valor hay que borrarla
+y colocar otra. El Inspector muestra el valor y las lecturas, pero ya no permite editarlo.
+
 En móvil el layout es distinto: la parte superior es solo el tablero y la inferior es un
 **dock fijo** con tarjetas y navegación. El dock arranca al 30 % de la altura y se puede
 expandir al 50 % tocando su cabecera; contiene las pestañas **Reto**, **Taller**, **Piezas**,
@@ -233,6 +237,8 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
   dentro de ella.
 - **Interacción directa**: primer toque coloca, segundo toque en el mismo componente lo rota.
   El interruptor se acciona solo con **Seleccionar**; la pila no cambia de herramienta.
+- **Configuración en Piezas**: la Resistencia expande su fila para elegir el valor de la
+  próxima pieza. El valor de una resistencia colocada queda fijo; el Inspector solo informa.
 - **Dock móvil**: grid arriba y panel inferior con tarjetas, 30 % por defecto y 50 % expandido.
   Pestañas Reto, Taller, Piezas, Inspector y Más. El tablero conserva pan/zoom; la página no
   scrollea en móvil. El estado del dock dura solo la sesión.

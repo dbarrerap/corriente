@@ -73,7 +73,13 @@ async function drag(from, to) {
 
 async function buildLoop(component) {
   await place('Pila', 4, 4)
-  if (component) await place(component.name, component.x, component.y)
+  if (component) {
+    await tool(component.name)
+    if (component.preset) {
+      await page.getByRole('button', { name: component.preset, exact: true }).click()
+    }
+    await page.mouse.click(cell(component.x, component.y).x, cell(component.x, component.y).y)
+  }
   await place('Lámpara', 10, 4)
   await tool('Cable')
   await drag([5, 4], [9, 4])
@@ -98,10 +104,7 @@ await page.locator('.success-modal').getByRole('button', { name: /Siguiente reto
 await page.waitForTimeout(300)
 
 // Reto 2: 20 Ω en serie mantienen la lámpara sana.
-await buildLoop({ name: 'Resistencia', x: 7, y: 4 })
-await tool('Seleccionar')
-await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
-await page.getByRole('button', { name: '20Ω', exact: true }).click()
+await buildLoop({ name: 'Resistencia', x: 7, y: 4, preset: '20Ω' })
 await page.mouse.move(720, 40)
 await page.waitForTimeout(1500)
 await page.locator('.success-modal').waitFor({ state: 'visible', timeout: 5000 })
@@ -189,10 +192,7 @@ if (restartedAttempts !== restoredAttempts + 1) {
 await page.getByRole('button', { name: 'Taller', exact: true }).click()
 await page.waitForTimeout(250)
 
-await buildLoop({ name: 'Resistencia', x: 7, y: 4 })
-await tool('Seleccionar')
-await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
-await page.getByRole('button', { name: '20Ω', exact: true }).click()
+await buildLoop({ name: 'Resistencia', x: 7, y: 4, preset: '20Ω' })
 await page.mouse.move(720, 40)
 await page.waitForTimeout(1500)
 
@@ -283,17 +283,13 @@ await page.screenshot({ path: `${OUT}/04-pista-reto-5.png` })
 await page.goto(`${URL}?reto=6`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(300)
 
-async function presetResistor(x, y, value) {
-  await tool('Seleccionar')
-  await page.mouse.click(cell(x, y).x, cell(x, y).y)
-  await page.getByRole('button', { name: value, exact: true }).click()
-}
-
 await place('Pila', 4, 4)
-await place('Resistencia', 7, 4)
-await presetResistor(7, 4, '100Ω')
-await place('Resistencia', 10, 4)
-await presetResistor(10, 4, '220Ω')
+await tool('Resistencia')
+await page.getByRole('button', { name: '100Ω', exact: true }).click()
+await page.mouse.click(cell(7, 4).x, cell(7, 4).y)
+await tool('Resistencia')
+await page.getByRole('button', { name: '220Ω', exact: true }).click()
+await page.mouse.click(cell(10, 4).x, cell(10, 4).y)
 await tool('Cable')
 await drag([5, 4], [6, 4])
 await drag([8, 4], [9, 4])
@@ -582,6 +578,20 @@ await phone.waitForTimeout(1900)
 const phoneLampRotated = await phoneCell(2, 2)
 if (phoneLampRotated?.kind !== 'lamp' || phoneLampRotated?.rot !== 1) {
   throw new Error(`El segundo toque no rotó la lámpara en el teléfono: ${JSON.stringify(phoneLampRotated)}`)
+}
+
+// Resistencia: la fila se expande y configura la próxima pieza.
+await phone.getByRole('button', { name: /Resistencia/ }).click()
+await phone.waitForTimeout(200)
+if ((await phone.locator('.mobile-dock .tool-config').count()) !== 1) {
+  throw new Error('La fila de Resistencia no se expandió en Piezas')
+}
+await phone.getByRole('button', { name: '220Ω', exact: true }).click()
+await tapPhoneCell(6, 2)
+await phone.waitForTimeout(1900)
+const phoneResistor = await phoneCell(6, 2)
+if (phoneResistor?.kind !== 'resistor' || phoneResistor?.value !== 220) {
+  throw new Error(`La resistencia no usó el valor configurado: ${JSON.stringify(phoneResistor)}`)
 }
 
 // Interruptor: Interruptor rota, Seleccionar abre/cierra.

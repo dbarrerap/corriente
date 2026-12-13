@@ -1,4 +1,3 @@
-import { RESISTOR_PRESETS } from '../sim/engine'
 import type { Cell, Readout } from '../sim/types'
 
 const NAMES: Record<Cell['kind'], string> = {
@@ -13,7 +12,6 @@ interface Props {
   cell: Cell | null
   readout: Readout | null
   brightness: number
-  onValue: (value: number) => void
   onToggle: () => void
   onRotate: () => void
   onDelete: () => void
@@ -23,7 +21,6 @@ export default function Inspector({
   cell,
   readout,
   brightness,
-  onValue,
   onToggle,
   onRotate,
   onDelete,
@@ -85,22 +82,10 @@ export default function Inspector({
       )}
 
       {cell.kind === 'resistor' && (
-        <div className="field">
-          <span className="readout-label">Valor</span>
-          <div className="presets">
-            {RESISTOR_PRESETS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`preset ${(cell.value ?? 100) === value ? 'is-active' : ''}`}
-                onClick={() => onValue(value)}
-              >
-                {value}Ω
-              </button>
-            ))}
-          </div>
-          <span className="muted small">Potencia nominal: 0,25 W</span>
-        </div>
+        <p className="muted small">
+          Valor: <b>{cell.value ?? 100} Ω</b> · potencia nominal 0,25 W. Para cambiarlo,
+          bórrala y coloca una nueva desde Piezas.
+        </p>
       )}
 
       {cell.kind === 'lamp' && (
