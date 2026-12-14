@@ -606,8 +606,8 @@ export default function App({ device }: { device: DeviceClass }) {
     const treeStep: TourStep = {
       id: 'tree',
       target: isPhone ? '[data-tour="tree"]' : '[data-tour="tree-open"]',
-      title: 'Árbol de desarrollo',
-      body: 'El árbol conecta los hitos de las eras. La primera patente abre el nodo Transistor y el siguiente salto de abstracción.',
+      title: 'Ruta de desarrollo',
+      body: 'La ruta conecta los hitos de las eras. La primera patente abre el nodo Transistor y el siguiente salto de abstracción.',
       ...(isPhone ? { tab: 'tree' as const } : {}),
     }
 
@@ -633,7 +633,7 @@ export default function App({ device }: { device: DeviceClass }) {
           id: 'more',
           target: '[data-tour="mobile-more"]',
           title: 'Más',
-          body: 'Desde Más abres los datos del playtest, la guía, Reparar y Reiniciar. La barra inferior te devuelve al reto, al taller, a Piezas, al Árbol o al Inspector en cualquier momento.',
+          body: 'Desde Más abres los datos del playtest, la guía, Reparar y Reiniciar. La barra inferior te devuelve al reto, al taller, a Piezas, a la Ruta o al Inspector en cualquier momento.',
           tab: 'more',
         },
       ]
@@ -1180,7 +1180,7 @@ export default function App({ device }: { device: DeviceClass }) {
         : mobileTab === 'pieces'
           ? 'Piezas'
           : mobileTab === 'tree'
-            ? 'Árbol'
+            ? 'Ruta'
             : 'Más'
 
   const challengePanel = (
@@ -1501,7 +1501,7 @@ export default function App({ device }: { device: DeviceClass }) {
           data-tour="tree-open"
           onClick={() => setTreeOpen(true)}
         >
-          Árbol
+          Ruta
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => setDataOpen(true)}>
           Datos

@@ -12,7 +12,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'challenge', label: 'Reto', glyph: '◎' },
   { id: 'pieces', label: 'Piezas', glyph: '▦' },
-  { id: 'tree', label: 'Árbol', glyph: '⌁' },
+  { id: 'tree', label: 'Ruta', glyph: '⌁' },
   { id: 'workshop', label: 'Taller', glyph: '✦', needsWorkshop: true },
   { id: 'more', label: 'Más', glyph: '⋯' },
 ]

@@ -28,7 +28,7 @@ function TreeNode({ title, subtitle, state }: NodeProps) {
 }
 
 /**
- * Primer boceto del árbol de desarrollo. Todavía no compra nodos: muestra el
+ * Primer boceto de la ruta de desarrollo. Todavía no compra nodos: muestra el
  * estado de la Era 0 y el hito Transistor que abre la Era 1.
  */
 export default function DevelopmentPanel({ patents, patentProgress, onClose }: Props) {
@@ -39,9 +39,9 @@ export default function DevelopmentPanel({ patents, patentProgress, onClose }: P
   return (
     <section className="panel development" data-tour="tree">
       <div className="panel-title">
-        Árbol de desarrollo
+        Ruta de desarrollo
         {onClose && (
-          <button type="button" className="development-close" aria-label="Cerrar árbol" onClick={onClose}>
+          <button type="button" className="development-close" aria-label="Cerrar ruta" onClick={onClose}>
             ×
           </button>
         )}

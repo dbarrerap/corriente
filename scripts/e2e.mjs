@@ -556,7 +556,7 @@ if (navLabels.length !== 5) {
   throw new Error(`La barra inferior no tiene 5 secciones: ${JSON.stringify(navLabels)}`)
 }
 const navOrder = navLabels.map((label) => label.replace(/\s+/g, ' ').trim()).join(' | ')
-if (!/Reto.*Piezas.*Árbol.*Taller.*Más/.test(navOrder)) {
+if (!/Reto.*Piezas.*Ruta.*Taller.*Más/.test(navOrder)) {
   throw new Error(`El orden de la barra inferior es incorrecto: ${navOrder}`)
 }
 const activeTab = (await phone.locator('.mobile-nav-item.is-active').innerText()).trim()
@@ -681,11 +681,11 @@ if ((await phone.locator('.inspector-overlay .inspector').count()) !== 1) {
   throw new Error('El inspector no muestra el componente seleccionado')
 }
 
-// El slot liberado es el árbol de desarrollo.
-await phone.getByRole('button', { name: 'Árbol', exact: true }).click()
+// El slot liberado es la ruta de desarrollo.
+await phone.getByRole('button', { name: 'Ruta', exact: true }).click()
 await phone.waitForTimeout(200)
 if ((await phone.locator('.mobile-dock .development').count()) !== 1) {
-  throw new Error('El árbol de desarrollo no ocupa la pestaña libre')
+  throw new Error('La ruta de desarrollo no ocupa la pestaña libre')
 }
 
 // El panel de datos se abre desde Más y se puede desplazar hasta el final.
