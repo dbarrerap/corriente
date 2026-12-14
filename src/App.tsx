@@ -562,6 +562,10 @@ export default function App({ device }: { device: DeviceClass }) {
 
   const openMobileTab = useCallback(
     (tab: MobileTab) => {
+      if (tab === 'tree') {
+        setTreeOpen(true)
+        return
+      }
       if (tab === 'challenge') {
         openChallenges()
         setMobileTab('challenge')
@@ -605,10 +609,9 @@ export default function App({ device }: { device: DeviceClass }) {
     }
     const treeStep: TourStep = {
       id: 'tree',
-      target: isPhone ? '[data-tour="tree"]' : '[data-tour="tree-open"]',
+      target: isPhone ? '[data-tour="tab-tree"]' : '[data-tour="tree-open"]',
       title: 'Ruta de desarrollo',
       body: 'La ruta conecta los hitos de las eras. La primera patente abre el nodo Transistor y el siguiente salto de abstracción.',
-      ...(isPhone ? { tab: 'tree' as const } : {}),
     }
 
     if (isPhone) {
@@ -1325,12 +1328,8 @@ export default function App({ device }: { device: DeviceClass }) {
       />
 
       {treeOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={() => setTreeOpen(false)}
-        >
-          <div className="tree-modal" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="route-screen" role="dialog" aria-modal="true" aria-label="Ruta de desarrollo">
+          <div className="route-screen-inner">
             <DevelopmentPanel
               patents={workshop.patents}
               patentProgress={patentProgress(workshop)}
@@ -1391,12 +1390,6 @@ export default function App({ device }: { device: DeviceClass }) {
                 onResistorValue={setResistorValue}
               />
             </div>
-          )}
-          {mobileTab === 'tree' && (
-            <DevelopmentPanel
-              patents={workshop.patents}
-              patentProgress={patentProgress(workshop)}
-            />
           )}
           {mobileTab === 'more' && (
             <div className="mobile-more" data-tour="mobile-more">

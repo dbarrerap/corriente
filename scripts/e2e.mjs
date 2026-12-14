@@ -681,12 +681,14 @@ if ((await phone.locator('.inspector-overlay .inspector').count()) !== 1) {
   throw new Error('El inspector no muestra el componente seleccionado')
 }
 
-// El slot liberado es la ruta de desarrollo.
+// La Ruta es una pantalla completa, no un panel del dock.
 await phone.getByRole('button', { name: 'Ruta', exact: true }).click()
 await phone.waitForTimeout(200)
-if ((await phone.locator('.mobile-dock .development').count()) !== 1) {
-  throw new Error('La ruta de desarrollo no ocupa la pestaña libre')
+if ((await phone.locator('.route-screen .development').count()) !== 1) {
+  throw new Error('La ruta de desarrollo no se abre como pantalla completa')
 }
+await phone.getByRole('button', { name: 'Cerrar ruta' }).click()
+await phone.waitForTimeout(150)
 
 // El panel de datos se abre desde Más y se puede desplazar hasta el final.
 await phone.getByRole('button', { name: 'Más', exact: true }).click()

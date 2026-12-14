@@ -264,9 +264,9 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Inspector overlay**: las lecturas del componente seleccionado viven en una tarjeta flotante
   semi-transparente (60 %) en la esquina inferior derecha del tablero. Es solo lectura y
   muestra únicamente los datos del componente, sin botones de Rotar ni Quitar.
-- **Ruta de desarrollo**: primer boceto persistente en UI. Muestra Electricidad como hecho,
-  el hito Transistor bloqueado hasta la primera patente y los siguientes hitos. Accesible
-  desde la pestaña Ruta en móvil y el botón Ruta en escritorio.
+- **Ruta de desarrollo**: pantalla completa superpuesta, accesible desde la pestaña Ruta en
+  móvil y el botón Ruta en escritorio. Muestra Electricidad como hecho, el hito Transistor
+  bloqueado hasta la primera patente y los siguientes hitos.
 - **Tour de la interfaz**: onboarding no bloqueante con spotlight y tarjetas ancladas. Recorre
   retos, piezas, tablero e inspector (y Más en móvil). Los pasos son manuales
   (Siguiente/Anterior), se puede saltar y se reabre desde **?**.
