@@ -2541,7 +2541,8 @@ kbd {
   width: 100%;
   max-height: inherit;
   overflow-y: auto;
-  background: rgba(8, 20, 13, 0.96);
+  background: rgba(8, 20, 13, 0.7);
+  backdrop-filter: blur(3px);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 

@@ -13,38 +13,14 @@ interface Props {
   cell: Cell | null
   readout: Readout | null
   brightness: number
-  onToggle: () => void
-  onRotate: () => void
-  onDelete: () => void
 }
 
-export default function Inspector({
-  cell,
-  readout,
-  brightness,
-  onToggle,
-  onRotate,
-  onDelete,
-}: Props) {
+export default function Inspector({ cell, readout, brightness }: Props) {
   if (!cell) {
     return (
       <section className="panel inspector">
         <div className="panel-title">Inspector</div>
-        <p className="muted">
-          Selecciona un componente para ver su tensión, corriente y potencia en tiempo real.
-        </p>
-        <ul className="legend">
-          <li>
-            <b>V</b> tensión en el nodo
-          </li>
-          <li>
-            <b>A</b> corriente que lo atraviesa
-          </li>
-          <li>
-            <b>W</b> potencia disipada
-          </li>
-        </ul>
-        <p className="muted small">Pasa el cursor por el tablero para leer la tensión de cada nodo.</p>
+        <p className="muted small">Selecciona un componente del tablero para ver sus lecturas.</p>
       </section>
     )
   }
@@ -53,7 +29,9 @@ export default function Inspector({
     <section className="panel inspector">
       <div className="panel-title">
         {NAMES[cell.kind]}
-        {cell.kind !== 'wire' && <span className="chip">{cell.rot === 0 ? 'horizontal' : 'vertical'}</span>}
+        {cell.kind !== 'wire' && (
+          <span className="chip">{cell.rot === 0 ? 'horizontal' : 'vertical'}</span>
+        )}
       </div>
 
       {readout && cell.kind !== 'wire' && cell.kind !== 'transistor' && (
@@ -99,30 +77,26 @@ export default function Inspector({
         </div>
       )}
 
-      {cell.kind === 'transistor' && (
-        <p className="muted small">
-          Modelo de interruptor: la base detecta tensión, no consume corriente. Rótalo para
-          orientar base, colector y emisor.
-        </p>
-      )}
-
       {cell.kind === 'resistor' && (
-        <p className="muted small">
-          Valor: <b>{cell.value ?? 100} Ω</b> · potencia nominal 0,25 W. Para cambiarlo,
-          bórrala y coloca una nueva desde Piezas.
-        </p>
+        <div className="readout-grid single">
+          <div>
+            <span className="readout-label">Resistencia</span>
+            <span className="readout-value">{cell.value ?? 100} Ω</span>
+          </div>
+        </div>
       )}
 
       {cell.kind === 'lamp' && (
         <div className="field">
           <span className="readout-label">Brillo</span>
           <div className="bar">
-            <div className="bar-fill lamp-fill" style={{ width: `${Math.min(100, brightness * 100)}%` }} />
+            <div
+              className="bar-fill lamp-fill"
+              style={{ width: `${Math.min(100, brightness * 100)}%` }}
+            />
           </div>
           <span className={`small ${cell.burned ? 'danger' : 'muted'}`}>
-            {cell.burned
-              ? 'Fundida. Pulsa Reparar para revivirla.'
-              : `${Math.round(brightness * 100)} % de su brillo nominal`}
+            {cell.burned ? 'Fundida.' : `${Math.round(brightness * 100)} % de su brillo nominal`}
           </span>
         </div>
       )}
@@ -130,26 +104,23 @@ export default function Inspector({
       {cell.kind === 'switch' && (
         <div className="field">
           <span className="readout-label">Estado</span>
-          <button type="button" className={`btn ${cell.closed ? 'btn-amber' : ''}`} onClick={onToggle}>
-            {cell.closed ? 'Cerrado · conduce' : 'Abierto · corta'}
-          </button>
+          <span className="readout-value">{cell.closed ? 'Cerrado · conduce' : 'Abierto · corta'}</span>
         </div>
       )}
 
-      {cell.kind === 'battery' && (
-        <p className="muted small">Fuerza electromotriz 9 V con 0,3 Ω internos. Se calienta si la cortocircuitas.</p>
+      {cell.kind === 'resistor' && (
+        <p className="muted small">
+          Para cambiarla, bórrala y coloca una nueva desde Piezas.
+        </p>
       )}
 
-      <div className="inspector-actions">
-        {cell.kind !== 'wire' && (
-          <button type="button" className="btn btn-ghost" onClick={onRotate}>
-            Rotar <kbd>R</kbd>
-          </button>
-        )}
-        <button type="button" className="btn btn-ghost danger" onClick={onDelete}>
-          Quitar <kbd>⌫</kbd>
-        </button>
-      </div>
+      {cell.kind === 'battery' && (
+        <p className="muted small">Se calienta si la cortocircuitas.</p>
+      )}
+
+      {cell.kind === 'transistor' && (
+        <p className="muted small">La base detecta tensión; no consume corriente.</p>
+      )}
     </section>
   )
 }

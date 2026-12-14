@@ -599,9 +599,9 @@ export default function App({ device }: { device: DeviceClass }) {
     }
     const inspectorStep: TourStep = {
       id: 'inspector',
-      target: '[data-tour="inspector"]',
+      target: '[data-tour="workspace"]',
       title: 'Inspector',
-      body: 'El Inspector vive en un overlay del tablero. Selecciona un componente para ver tensión, corriente y potencia, y para rotarlo, quitarlo o accionar un interruptor.',
+      body: 'El Inspector vive en un overlay del tablero. Selecciona un componente para ver solo sus lecturas; es de solo lectura. Las acciones se hacen desde el tablero o el teclado.',
     }
     const treeStep: TourStep = {
       id: 'tree',
@@ -1224,44 +1224,22 @@ export default function App({ device }: { device: DeviceClass }) {
       cell={selectedCell}
       readout={selectedReadout}
       brightness={selectedBrightness}
-      onToggle={() => {
-        if (!selected) return
-        ensureAttemptForCurrent()
-        engine.toggleSwitch(selected.x, selected.y)
-      }}
-      onRotate={rotate}
-      onDelete={() => {
-        if (selected) {
-          ensureAttemptForCurrent()
-          engine.erase(selected.x, selected.y)
-          setSelected(null)
-        }
-      }}
     />
   )
 
-  const inspectorOverlay = (
+  const inspectorOverlay = selectedCell ? (
     <div className="inspector-overlay" data-tour="inspector">
-      {selectedCell ? (
-        <>
-          <button
-            type="button"
-            className="inspector-overlay-close"
-            aria-label="Cerrar inspector"
-            onClick={() => setSelected(null)}
-          >
-            ×
-          </button>
-          {inspectorPanel}
-        </>
-      ) : (
-        <div className="inspector-hint">
-          <div className="panel-title">Inspector</div>
-          <p>Selecciona un componente del tablero para ver sus lecturas.</p>
-        </div>
-      )}
+      <button
+        type="button"
+        className="inspector-overlay-close"
+        aria-label="Cerrar inspector"
+        onClick={() => setSelected(null)}
+      >
+        ×
+      </button>
+      {inspectorPanel}
     </div>
-  )
+  ) : null
 
   const overlays = (
     <>

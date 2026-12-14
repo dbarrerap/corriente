@@ -460,18 +460,15 @@ const order = await tablet.evaluate(() => {
     workshop: top('.workshop'),
     stage: top('.stage'),
     palette: top('.palette'),
-    inspectorOverlay: top('.inspector-overlay'),
   }
 })
 if (
   order.workshop == null ||
   order.stage == null ||
   order.palette == null ||
-  order.inspectorOverlay == null ||
-  !(order.workshop < order.stage && order.stage < order.palette) ||
-  order.inspectorOverlay < order.stage
+  !(order.workshop < order.stage && order.stage < order.palette)
 ) {
-  throw new Error(`El orden en tablet no es instrucciones, tablero, piezas, inspector overlay: ${JSON.stringify(order)}`)
+  throw new Error(`El orden en tablet no es instrucciones, tablero, piezas: ${JSON.stringify(order)}`)
 }
 if ((await tablet.locator('.rotate-hint').count()) !== 1) {
   throw new Error('No aparece el aviso de orientación en tablet')

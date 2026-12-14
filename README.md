@@ -78,7 +78,8 @@ aparece un aviso temporal de 5 segundos; la pila existente se puede seguir rotan
 
 En **Piezas**, la fila de Resistencia se expande para elegir el valor de la **próxima**
 resistencia. Una resistencia ya colocada es inmutable: para cambiar su valor hay que borrarla
-y colocar otra. El Inspector muestra el valor y las lecturas, pero ya no permite editarlo.
+y colocar otra. El Inspector muestra el valor y las lecturas, pero es solo lectura: no permite
+editar, rotar ni quitar desde el overlay.
 
 En móvil el layout es distinto: la parte superior es solo el tablero y la inferior es un
 **dock fijo** con tarjetas y navegación. El dock arranca al 30 % de la altura y se puede
@@ -261,7 +262,8 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
   Pestañas Reto, Piezas, Árbol, Taller y Más. El tablero conserva pan/zoom; la página no
   scrollea en móvil. El estado del dock dura solo la sesión.
 - **Inspector overlay**: las lecturas del componente seleccionado viven en una tarjeta flotante
-  en la esquina inferior derecha del tablero; el sidebar queda para reto/taller.
+  semi-transparente (70 %) en la esquina inferior derecha del tablero. Es solo lectura: no
+  incluye botones de Rotar ni Quitar.
 - **Árbol de desarrollo**: primer boceto persistente en UI. Muestra Electricidad como hecho,
   el hito Transistor bloqueado hasta la primera patente y los siguientes hitos. Accesible
   desde la pestaña Árbol en móvil y el botón Árbol en escritorio.
