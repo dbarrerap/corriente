@@ -26,7 +26,7 @@ if ((await page.locator('.intro-screen').count()) !== 1) {
 await page.locator('.intro-screen').getByRole('button', { name: /Empezar|Volver al juego/ }).click()
 await page.waitForTimeout(250)
 if ((await page.locator('.tour-card').count()) !== 1) {
-  throw new Error('El tour del reto 1 no aparece en producción')
+  throw new Error('El tour de la interfaz no aparece en producción')
 }
 await page.getByRole('button', { name: 'Saltar tour' }).click()
 await page.waitForTimeout(200)

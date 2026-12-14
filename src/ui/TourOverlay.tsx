@@ -5,6 +5,7 @@ export interface TourStep {
   target: string
   title: string
   body: string
+  tab?: 'challenge' | 'workshop' | 'pieces' | 'inspector' | 'more'
 }
 
 interface Props {
@@ -136,7 +137,7 @@ export default function TourOverlay({
         style={rect ? { top, left, width } : { top, left, width }}
       >
         <div className="tour-head">
-          <span className="tour-kicker">Guía · Reto 1</span>
+          <span className="tour-kicker">Guía · interfaz</span>
           <button type="button" className="tour-skip" onClick={onSkip}>
             Saltar tour
           </button>

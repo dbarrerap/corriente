@@ -50,22 +50,35 @@ await dismissIntro(page)
 
 const tour = page.locator('.tour-card')
 if ((await tour.count()) !== 1) {
-  throw new Error('El tour del reto 1 no arranca tras la introducción')
+  throw new Error('El tour de la interfaz no arranca tras la introducción')
 }
 const tourFirst = await tour.innerText()
-if (!/paleta de piezas/i.test(tourFirst) || !/1 \/ 7/.test(tourFirst)) {
-  throw new Error(`El tour no empieza en la paleta: ${tourFirst}`)
+if (!/retos y taller/i.test(tourFirst) || !/1 \/ 4/.test(tourFirst)) {
+  throw new Error(`El tour no empieza en el panel de retos: ${tourFirst}`)
 }
 await page.screenshot({ path: `${OUT}/01-tour.png` })
 await tour.getByRole('button', { name: /Siguiente/ }).click()
 await page.waitForTimeout(250)
-if (!/coloca la pila/i.test(await page.locator('.tour-card h3').innerText())) {
-  throw new Error('El tour no avanza al paso de colocar la pila')
+if (!/componentes/i.test(await page.locator('.tour-card h3').innerText())) {
+  throw new Error('El tour no avanza a los componentes')
 }
 await tour.getByRole('button', { name: 'Anterior' }).click()
 await page.waitForTimeout(200)
-if (!/paleta de piezas/i.test(await page.locator('.tour-card h3').innerText())) {
+if (!/retos y taller/i.test(await page.locator('.tour-card h3').innerText())) {
   throw new Error('El tour no permite volver al paso anterior')
+}
+await dismissTour(page)
+
+// El botón ? reabre la guía y permite repetir el tour en cualquier momento.
+await page.getByRole('button', { name: 'Cómo jugar' }).click()
+await page.waitForTimeout(200)
+if ((await page.locator('.intro-screen').count()) !== 1) {
+  throw new Error('El botón ? no reabrió la guía')
+}
+await page.getByRole('button', { name: 'Repetir tour' }).click()
+await page.waitForTimeout(350)
+if (!/retos y taller/i.test(await page.locator('.tour-card h3').innerText())) {
+  throw new Error('Repetir tour no reinició el tour genérico')
 }
 await dismissTour(page)
 await page.screenshot({ path: `${OUT}/01-inicio.png` })

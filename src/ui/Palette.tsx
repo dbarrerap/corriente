@@ -65,7 +65,7 @@ export default function Palette({
   }, [tool])
 
   return (
-    <aside className={`panel palette ${collapsed ? 'is-collapsed' : ''}`}>
+    <aside className={`panel palette ${collapsed ? 'is-collapsed' : ''}`} data-tour="palette">
       {collapsible ? (
         <button
           type="button"

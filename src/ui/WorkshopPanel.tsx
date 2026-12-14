@@ -60,7 +60,7 @@ export default function WorkshopPanel({
   const ready = patentAvailable(workshop)
 
   return (
-    <section className={`panel workshop ${collapsed ? 'is-collapsed' : ''}`}>
+    <section className={`panel workshop ${collapsed ? 'is-collapsed' : ''}`} data-tour="mode-panel">
       <div className="challenge-head">
         {collapsible ? (
           <button

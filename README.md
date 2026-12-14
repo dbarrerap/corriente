@@ -22,9 +22,8 @@ dock inferior de tarjetas con navegación.
   encuesta y exportación a JSON.
 - Pantalla de presentación en el primer arranque: explica el objetivo de la era 0 y cómo
   empezar. Se puede reabrir con el botón **?** de la barra superior.
-- **Tour guiado del reto 1**: tras la presentación inicial, unos tooltips con spotlight
-  resaltan la paleta, el tablero y el orden pila → lámpara → cables. Se puede saltar y no
-  vuelve a aparecer salvo que se borren los datos.
+- **Tour de la interfaz**: tooltips con spotlight que recorren retos, componentes, espacio
+  de trabajo e inspector. En móvil incluye Piezas, Inspector y Más. Se reabre desde **?**.
 - Estética retro-futurista de garaje: fósforo verde, osciloscopio, plano técnico.
 - Cero backend, cero dependencias de red en tiempo de ejecución.
 
@@ -85,11 +84,11 @@ del grid, sin ocupar una fila propia. En Reto, la cabecera muestra el título y 
 Retos y Taller, y Datos, la guía, reparar y reiniciar viven en **Más**. En escritorio y tablet
 se mantiene el layout anterior.
 
-En la primera partida del reto 1, al cerrar la presentación aparece un **tour guiado** con
-tooltips anclados a los controles. El tour resalta la pieza que toca elegir y la zona del
-tablero donde colocarla; en móvil también guía primero a la pestaña **Piezas**. Se puede
-saltar con **Saltar tour** y queda marcado como visto en `corriente.tour.v1`. Borrar los
-datos lo reinicia.
+Al cerrar la presentación inicial aparece un **tour genérico de la interfaz** con tooltips
+anclados a cada zona. En escritorio recorre retos y taller, componentes, espacio de trabajo e
+inspector; en móvil añade las pestañas Piezas, Inspector y Más. No está atado a ningún reto:
+se puede repetir en cualquier momento desde **? → Repetir tour**. También se puede saltar y
+queda marcado como visto en `corriente.tour.v1`; borrar los datos lo reinicia.
 
 En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y
@@ -192,12 +191,12 @@ src/game/       Retos como datos + validación + playtest + economía
   telemetry.ts  Ciclo de sesión y almacenamiento en localStorage
   progress.ts   Progreso persistente y mejores tiempos
   device.ts     Clasificación de dispositivo para elegir el shell
-  tour.ts       Persistencia del tour guiado del reto 1
+  tour.ts       Persistencia del tour de la interfaz
 src/ui/         Canvas del tablero, paleta, inspector y paneles
   DeviceGate.tsx Elige el shell móvil o el de escritorio/tablet
   MobileDock.tsx Grid de tarjetas, pestañas y navegación inferior móvil
   IntroSplash.tsx Presentación y objetivo del primer arranque
-  TourOverlay.tsx Tooltips y spotlight del tour del reto 1
+  TourOverlay.tsx Tooltips y spotlight del tour genérico de la interfaz
   WorkshopPanel.tsx Producción, mejoras y patente
   PrestigeModal.tsx Cierre de run y aviso de la era 1
   DataPanel.tsx Panel del playtest, encuesta y exportación
@@ -254,8 +253,9 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Dock móvil**: grid arriba y panel inferior con tarjetas, 30 % por defecto y 50 % expandido.
   Pestañas Reto, Taller, Piezas, Inspector y Más. El tablero conserva pan/zoom; la página no
   scrollea en móvil. El estado del dock dura solo la sesión.
-- **Tour del reto 1**: onboarding no bloqueante con spotlight y tarjetas ancladas. Los pasos
-  son manuales (Siguiente/Anterior) y se puede saltar; el tour se marca como visto.
+- **Tour de la interfaz**: onboarding no bloqueante con spotlight y tarjetas ancladas. Recorre
+  retos, piezas, tablero e inspector (y Más en móvil). Los pasos son manuales
+  (Siguiente/Anterior), se puede saltar y se reabre desde **?**.
 - Los tableros de taller guardados con 26×15 o 17×10 se trasladan al 15×15 al cargar si el
   circuito cabe; si no cabe, se conservan intactos para no recortarlo.
 - Solo era 0 jugable. La era 1 (transistor) aparece como teaser tras la primera patente.

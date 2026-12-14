@@ -46,7 +46,7 @@ export default function ChallengePanel({
   const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100)
 
   return (
-    <section className={`panel challenge ${success ? 'is-success' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
+    <section className={`panel challenge ${success ? 'is-success' : ''} ${collapsed ? 'is-collapsed' : ''}`} data-tour="mode-panel">
       <div
         className={`challenge-head ${collapsible ? 'is-collapsible' : ''}`}
         role={collapsible ? 'button' : undefined}

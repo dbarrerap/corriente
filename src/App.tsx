@@ -230,6 +230,7 @@ export default function App({ device }: { device: DeviceClass }) {
   const [tourOpen, setTourOpen] = useState(false)
   const [tourStep, setTourStep] = useState(0)
   const tourDismissedRef = useRef(false)
+  const tourStartTabRef = useRef<MobileTab>('challenge')
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
@@ -571,100 +572,99 @@ export default function App({ device }: { device: DeviceClass }) {
   )
 
   const tourSteps = useMemo<TourStep[]>(() => {
-    const pickBattery: TourStep = {
-      id: 'pick-battery',
-      target: '[data-tour="tool-battery"]',
-      title: 'La paleta de piezas',
-      body: 'Cada pieza se elige desde aquí. Empieza por la Pila: es la fuente del circuito.',
+    const modeStep: TourStep = {
+      id: 'mode-panel',
+      target: '[data-tour="mode-panel"]',
+      title: 'Retos y taller',
+      body: 'El panel de la derecha muestra el reto activo o el taller: objetivo, progreso, pistas y producción. La barra superior cambia de modo y abre Datos, la guía, Reparar y Reiniciar.',
     }
-    const placeBattery: TourStep = {
-      id: 'place-battery',
-      target: '[data-tour="board"]',
-      title: 'Coloca la pila',
-      body: 'Toca una celda libre del tablero. La pieza se coloca al instante; un segundo toque la rota.',
+    const piecesStep: TourStep = {
+      id: 'pieces',
+      target: '[data-tour="palette"]',
+      title: 'Componentes',
+      body: 'Aquí eliges pila, cable, lámpara, resistencia, interruptor o sonda. Resistencia expande sus valores para la próxima pieza; la herramienta activa se usa en el tablero.',
     }
-    const pickLamp: TourStep = {
-      id: 'pick-lamp',
-      target: '[data-tour="tool-lamp"]',
-      title: 'Añade una lámpara',
-      body: 'Cambia de herramienta y elige Lámpara. La paleta sigue abierta para que puedas cambiar rápido.',
+    const workspaceStep: TourStep = {
+      id: 'workspace',
+      target: '[data-tour="workspace"]',
+      title: 'Espacio de trabajo',
+      body: 'Coloca y rota piezas, tiende cables y mide tensiones. El zoom y la sonda viven aquí; el estado inferior resume nodos, corriente y brillo.',
     }
-    const placeLamp: TourStep = {
-      id: 'place-lamp',
-      target: '[data-tour="board"]',
-      title: 'Coloca la lámpara',
-      body: 'Toca otra celda. El objetivo del reto es que esta lámpara emita luz.',
+    const inspectorStep: TourStep = {
+      id: 'inspector',
+      target: '[data-tour="inspector"]',
+      title: 'Inspector',
+      body: 'Selecciona un componente para ver tensión, corriente y potencia, y para rotarlo, quitarlo o accionar un interruptor. El valor de la resistencia se configura en Piezas.',
     }
-    const pickWire: TourStep = {
-      id: 'pick-wire',
-      target: '[data-tour="tool-wire"]',
-      title: 'Tiende los cables',
-      body: isPhone
-        ? 'Elige Cable y toca las celdas del camino: el tablero está pensado para colocación directa en móvil.'
-        : 'Elige Cable y arrastra por el tablero para tender el camino del circuito.',
-    }
-    const closeCircuit: TourStep = {
-      id: 'close-loop',
-      target: '[data-tour="board"]',
-      title: 'Cierra el circuito',
-      body: 'Une el positivo de la pila con la lámpara y vuelve al negativo. Si la lámpara brilla, el reto se completa.',
-    }
-    const finish: TourStep = {
-      id: 'finish',
-      target: '[data-tour="board"]',
-      title: 'Ese es el bucle',
-      body: 'Ya conoces colocar, rotar y cablear. Si una lámpara se funde, usa Reparar; el taller produce chispas mientras experimentas.',
-    }
+
     if (isPhone) {
       return [
         {
-          id: 'open-pieces',
-          target: '[data-tour="tab-pieces"]',
-          title: 'Abre Piezas',
-          body: 'El dock inferior guarda las herramientas. Toca Piezas para ver los componentes disponibles.',
+          ...modeStep,
+          body: 'El dock inferior muestra el reto o el taller: objetivo, progreso, pistas y producción. Toca su cabecera para expandirlo; la barra inferior cambia de sección.',
+          tab: mode === 'workshop' ? 'workshop' : 'challenge',
         },
-        pickBattery,
-        placeBattery,
-        pickLamp,
-        placeLamp,
-        pickWire,
-        closeCircuit,
-        finish,
+        {
+          ...piecesStep,
+          body: 'La pestaña Piezas guarda las herramientas. Resistencia expande sus valores para la próxima pieza; la herramienta activa se usa en el tablero.',
+          tab: 'pieces',
+        },
+        {
+          ...workspaceStep,
+          body: 'El tablero ocupa la parte superior. Usa los botones de zoom del overlay y toca una celda para colocar. El estado de la cabecera resume el circuito.',
+        },
+        { ...inspectorStep, tab: 'inspector' },
+        {
+          id: 'more',
+          target: '[data-tour="mobile-more"]',
+          title: 'Más',
+          body: 'Desde Más abres los datos del playtest, la guía, Reparar y Reiniciar. La barra inferior te devuelve al reto, al taller, a Piezas o al Inspector en cualquier momento.',
+          tab: 'more',
+        },
       ]
     }
-    return [pickBattery, placeBattery, pickLamp, placeLamp, pickWire, closeCircuit, finish]
-  }, [isPhone])
+
+    return [modeStep, piecesStep, workspaceStep, inspectorStep]
+  }, [isPhone, mode])
+
+  const startTour = useCallback(() => {
+    tourDismissedRef.current = false
+    tourStartTabRef.current = mobileTab
+    setTourStep(0)
+    setTourOpen(true)
+  }, [mobileTab])
 
   const finishTour = useCallback(() => {
     tourDismissedRef.current = true
     markTourSeen()
     setTourOpen(false)
     setTourStep(0)
-  }, [])
+    if (isPhone) setMobileTab(tourStartTabRef.current)
+  }, [isPhone])
+
+  const handleIntroTour = useCallback(() => {
+    closeIntro()
+    startTour()
+  }, [closeIntro, startTour])
 
   useEffect(() => {
     if (introOpen || tourOpen || tourDismissedRef.current) return
     if (tourHasBeenSeen()) return
-    if (boot.mode !== 'challenges' || challengeIndex !== 0 || unlocked > 0 || success) return
-    setTourStep(0)
-    setTourOpen(true)
-  }, [introOpen, tourOpen, boot.mode, challengeIndex, unlocked, success])
+    startTour()
+  }, [introOpen, tourOpen, startTour])
 
   useEffect(() => {
     if (!tourOpen || !isPhone) return
     const step = tourSteps[tourStep]
-    if (!step) return
-    if (step.id !== 'open-pieces' && step.target.includes('tool-') && mobileTab !== 'pieces') {
-      setMobileTab('pieces')
-    }
+    if (step?.tab && mobileTab !== step.tab) setMobileTab(step.tab)
   }, [tourOpen, tourStep, isPhone, mobileTab, tourSteps])
 
   useEffect(() => {
     if (!tourOpen) return
-    if (introOpen || mode !== 'challenges' || challengeIndex !== 0 || success) {
+    if (introOpen || success) {
       finishTour()
     }
-  }, [tourOpen, introOpen, mode, challengeIndex, success, finishTour])
+  }, [tourOpen, introOpen, success, finishTour])
 
   const buy = useCallback(
     (id: UpgradeId) => {
@@ -1026,7 +1026,7 @@ export default function App({ device }: { device: DeviceClass }) {
   }
 
   const renderStage = (mobile: boolean) => (
-    <section className={mobile ? 'stage mobile-stage' : 'stage'}>
+    <section className={mobile ? 'stage mobile-stage' : 'stage'} data-tour="workspace">
       {!mobile && coarse && rotateHint && (
         <div className="rotate-hint" role="status">
           <span>
@@ -1297,7 +1297,12 @@ export default function App({ device }: { device: DeviceClass }) {
         onClose={() => setBatteryLimitOpen(false)}
       />
 
-      <IntroSplash open={introOpen} firstTime={introFirstTime} onStart={closeIntro} />
+      <IntroSplash
+        open={introOpen}
+        firstTime={introFirstTime}
+        onStart={closeIntro}
+        onTour={handleIntroTour}
+      />
 
       <TourOverlay
         open={tourOpen}
@@ -1353,7 +1358,7 @@ export default function App({ device }: { device: DeviceClass }) {
           )}
           {mobileTab === 'inspector' && inspectorPanel}
           {mobileTab === 'more' && (
-            <div className="mobile-more">
+            <div className="mobile-more" data-tour="mobile-more">
               <button
                 type="button"
                 className="mobile-more-card"

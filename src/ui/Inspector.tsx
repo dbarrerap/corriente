@@ -27,7 +27,7 @@ export default function Inspector({
 }: Props) {
   if (!cell) {
     return (
-      <section className="panel inspector">
+      <section className="panel inspector" data-tour="inspector">
         <div className="panel-title">Inspector</div>
         <p className="muted">
           Selecciona un componente para ver su tensión, corriente y potencia en tiempo real.
@@ -49,7 +49,7 @@ export default function Inspector({
   }
 
   return (
-    <section className="panel inspector">
+    <section className="panel inspector" data-tour="inspector">
       <div className="panel-title">
         {NAMES[cell.kind]}
         {cell.kind !== 'wire' && <span className="chip">{cell.rot === 0 ? 'horizontal' : 'vertical'}</span>}

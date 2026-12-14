@@ -4,13 +4,14 @@ interface Props {
   open: boolean
   firstTime: boolean
   onStart: () => void
+  onTour: () => void
 }
 
 /**
  * Presentación inicial. No es solo un splash decorativo: explica el objetivo
  * de la era 0 y las tres acciones básicas antes de que el jugador toque nada.
  */
-export default function IntroSplash({ open, firstTime, onStart }: Props) {
+export default function IntroSplash({ open, firstTime, onStart, onTour }: Props) {
   const startRef = useRef(onStart)
   startRef.current = onStart
   const buttonRef = useRef<HTMLButtonElement | null>(null)
@@ -83,16 +84,22 @@ export default function IntroSplash({ open, firstTime, onStart }: Props) {
         </p>
 
         <div className="intro-actions">
-          <button
-            ref={buttonRef}
-            type="button"
-            className="btn btn-primary intro-start"
-            onClick={onStart}
-          >
-            {firstTime ? 'Empezar la era 0 →' : 'Volver al juego'}
-          </button>
+          <div className="intro-buttons">
+            <button
+              ref={buttonRef}
+              type="button"
+              className="btn btn-primary intro-start"
+              onClick={onStart}
+            >
+              {firstTime ? 'Empezar la era 0 →' : 'Volver al juego'}
+            </button>
+            <button type="button" className="btn btn-ghost intro-tour" onClick={onTour}>
+              {firstTime ? 'Ver tour' : 'Repetir tour'}
+            </button>
+          </div>
           <p className="intro-foot">
-            Puedes volver a abrir esta guía con el botón <b>?</b> de la barra superior.
+            El tour recorre retos, piezas, tablero e inspector. También puedes reabrirlo con el
+            botón <b>?</b>.
           </p>
         </div>
       </section>
