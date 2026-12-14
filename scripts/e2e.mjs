@@ -53,7 +53,7 @@ if ((await tour.count()) !== 1) {
   throw new Error('El tour de la interfaz no arranca tras la introducción')
 }
 const tourFirst = await tour.innerText()
-if (!/retos y taller/i.test(tourFirst) || !/1 \/ 4/.test(tourFirst)) {
+if (!/retos y taller/i.test(tourFirst) || !/1 \/ 5/.test(tourFirst)) {
   throw new Error(`El tour no empieza en el panel de retos: ${tourFirst}`)
 }
 await page.screenshot({ path: `${OUT}/01-tour.png` })
@@ -460,17 +460,18 @@ const order = await tablet.evaluate(() => {
     workshop: top('.workshop'),
     stage: top('.stage'),
     palette: top('.palette'),
-    inspector: top('.inspector'),
+    inspectorOverlay: top('.inspector-overlay'),
   }
 })
 if (
   order.workshop == null ||
   order.stage == null ||
   order.palette == null ||
-  order.inspector == null ||
-  !(order.workshop < order.stage && order.stage < order.palette && order.palette < order.inspector)
+  order.inspectorOverlay == null ||
+  !(order.workshop < order.stage && order.stage < order.palette) ||
+  order.inspectorOverlay < order.stage
 ) {
-  throw new Error(`El orden en tablet no es instrucciones, tablero, piezas, inspector: ${JSON.stringify(order)}`)
+  throw new Error(`El orden en tablet no es instrucciones, tablero, piezas, inspector overlay: ${JSON.stringify(order)}`)
 }
 if ((await tablet.locator('.rotate-hint').count()) !== 1) {
   throw new Error('No aparece el aviso de orientación en tablet')
@@ -558,7 +559,7 @@ if (navLabels.length !== 5) {
   throw new Error(`La barra inferior no tiene 5 secciones: ${JSON.stringify(navLabels)}`)
 }
 const navOrder = navLabels.map((label) => label.replace(/\s+/g, ' ').trim()).join(' | ')
-if (!/Reto.*Piezas.*Inspector.*Taller.*Más/.test(navOrder)) {
+if (!/Reto.*Piezas.*Árbol.*Taller.*Más/.test(navOrder)) {
   throw new Error(`El orden de la barra inferior es incorrecto: ${navOrder}`)
 }
 const activeTab = (await phone.locator('.mobile-nav-item.is-active').innerText()).trim()
@@ -675,11 +676,19 @@ if (phoneSwitch?.rot === switchRot || phoneSwitch?.closed !== false) {
   throw new Error(`Interruptor no rotó sin accionar: ${JSON.stringify(phoneSwitch)}`)
 }
 
-// Inspector dentro del dock.
-await phone.getByRole('button', { name: 'Inspector', exact: true }).click()
+// El Inspector aparece como overlay del tablero, no como pestaña.
+if ((await phone.locator('.inspector-overlay').count()) !== 1) {
+  throw new Error('El inspector no está como overlay del tablero')
+}
+if ((await phone.locator('.inspector-overlay .inspector').count()) !== 1) {
+  throw new Error('El inspector no muestra el componente seleccionado')
+}
+
+// El slot liberado es el árbol de desarrollo.
+await phone.getByRole('button', { name: 'Árbol', exact: true }).click()
 await phone.waitForTimeout(200)
-if ((await phone.locator('.mobile-dock .inspector').count()) !== 1) {
-  throw new Error('El inspector no está en el dock')
+if ((await phone.locator('.mobile-dock .development').count()) !== 1) {
+  throw new Error('El árbol de desarrollo no ocupa la pestaña libre')
 }
 
 // El panel de datos se abre desde Más y se puede desplazar hasta el final.

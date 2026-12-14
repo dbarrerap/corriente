@@ -2516,3 +2516,202 @@ kbd {
 .tour-actions .btn:disabled {
   opacity: 0.35;
 }
+
+/* ---------- Inspector overlay y árbol de desarrollo ---------- */
+
+.stage {
+  position: relative;
+}
+
+.inspector-overlay {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 7;
+  width: min(318px, calc(100% - 16px));
+  max-height: min(44vh, 360px);
+  pointer-events: auto;
+}
+
+.stage:not(.mobile-stage) .inspector-overlay {
+  bottom: 80px;
+}
+
+.inspector-overlay > .inspector {
+  width: 100%;
+  max-height: inherit;
+  overflow-y: auto;
+  background: rgba(8, 20, 13, 0.96);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.inspector-overlay .panel-title {
+  padding-right: 24px;
+}
+
+.inspector-hint {
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: rgba(8, 20, 13, 0.92);
+}
+
+.inspector-hint .panel-title {
+  margin-bottom: 3px;
+  padding-right: 0;
+}
+
+.inspector-hint p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.inspector-overlay-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(5, 11, 7, 0.9);
+  color: var(--green-dim);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.development {
+  min-width: 0;
+}
+
+.development-close {
+  float: right;
+  border: 0;
+  background: transparent;
+  color: var(--green-dim);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.development-track {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 12px 0;
+}
+
+.tree-node {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: rgba(125, 255, 178, 0.025);
+}
+
+.tree-node-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green-dim);
+}
+
+.tree-node b {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tree-node small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.tree-node-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tree-node.is-done {
+  border-color: rgba(125, 255, 178, 0.3);
+}
+
+.tree-node.is-done .tree-node-dot,
+.tree-node.is-done .tree-node-state {
+  color: var(--green);
+  background: var(--green);
+}
+
+.tree-node.is-done .tree-node-state {
+  background: transparent;
+}
+
+.tree-node.is-available {
+  border-color: rgba(255, 181, 69, 0.45);
+  background: rgba(255, 181, 69, 0.05);
+}
+
+.tree-node.is-available .tree-node-dot,
+.tree-node.is-available .tree-node-state {
+  color: var(--amber);
+  background: var(--amber);
+}
+
+.tree-node.is-available .tree-node-state {
+  background: transparent;
+}
+
+.tree-node.is-locked {
+  opacity: 0.55;
+}
+
+.tree-link {
+  width: 1px;
+  height: 8px;
+  margin-left: 24px;
+  background: var(--line);
+}
+
+.development-patent {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.development-patent > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.development-patent b {
+  color: var(--amber);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.mobile-dock .development {
+  padding: 0;
+}
+
+.tree-modal {
+  width: min(460px, 100%);
+  max-height: min(88vh, 760px);
+  overflow-y: auto;
+}

@@ -5,7 +5,7 @@ export interface TourStep {
   target: string
   title: string
   body: string
-  tab?: 'challenge' | 'workshop' | 'pieces' | 'inspector' | 'more'
+  tab?: 'challenge' | 'workshop' | 'pieces' | 'tree' | 'more'
 }
 
 interface Props {

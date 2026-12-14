@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { Engine } from './sim/engine'
 import {
   CHALLENGES,
@@ -42,6 +42,7 @@ import {
   createWorkshop,
   nextUpgradeCost,
   patentAvailable,
+  patentProgress,
   patentsEarned,
   prestige,
   productionRateFor,
@@ -76,6 +77,7 @@ import TourOverlay, { type TourStep } from './ui/TourOverlay'
 import { markTourSeen, resetTour, tourHasBeenSeen } from './game/tour'
 import { introHasBeenSeen, markIntroSeen, resetIntro } from './game/intro'
 import DataPanel from './ui/DataPanel'
+import DevelopmentPanel from './ui/DevelopmentPanel'
 
 const DT = 1 / 120
 /** Deja ver el resultado del reto antes de cubrirlo con el modal. */
@@ -233,6 +235,7 @@ export default function App({ device }: { device: DeviceClass }) {
   const [dockExpanded, setDockExpanded] = useState(false)
   const [tourOpen, setTourOpen] = useState(false)
   const [tourStep, setTourStep] = useState(0)
+  const [treeOpen, setTreeOpen] = useState(false)
   const tourDismissedRef = useRef(false)
   const tourStartTabRef = useRef<MobileTab>('challenge')
   const [, force] = useReducer((n: number) => n + 1, 0)
@@ -598,7 +601,14 @@ export default function App({ device }: { device: DeviceClass }) {
       id: 'inspector',
       target: '[data-tour="inspector"]',
       title: 'Inspector',
-      body: 'Selecciona un componente para ver tensión, corriente y potencia, y para rotarlo, quitarlo o accionar un interruptor. El valor de la resistencia se configura en Piezas.',
+      body: 'El Inspector vive en un overlay del tablero. Selecciona un componente para ver tensión, corriente y potencia, y para rotarlo, quitarlo o accionar un interruptor.',
+    }
+    const treeStep: TourStep = {
+      id: 'tree',
+      target: isPhone ? '[data-tour="tree"]' : '[data-tour="tree-open"]',
+      title: 'Árbol de desarrollo',
+      body: 'El árbol conecta los hitos de las eras. La primera patente abre el nodo Transistor y el siguiente salto de abstracción.',
+      ...(isPhone ? { tab: 'tree' as const } : {}),
     }
 
     if (isPhone) {
@@ -617,18 +627,19 @@ export default function App({ device }: { device: DeviceClass }) {
           ...workspaceStep,
           body: 'El tablero ocupa la parte superior. Usa los botones de zoom del overlay y toca una celda para colocar. El estado de la cabecera resume el circuito.',
         },
-        { ...inspectorStep, tab: 'inspector' },
+        inspectorStep,
+        treeStep,
         {
           id: 'more',
           target: '[data-tour="mobile-more"]',
           title: 'Más',
-          body: 'Desde Más abres los datos del playtest, la guía, Reparar y Reiniciar. La barra inferior te devuelve al reto, al taller, a Piezas o al Inspector en cualquier momento.',
+          body: 'Desde Más abres los datos del playtest, la guía, Reparar y Reiniciar. La barra inferior te devuelve al reto, al taller, a Piezas, al Árbol o al Inspector en cualquier momento.',
           tab: 'more',
         },
       ]
     }
 
-    return [modeStep, piecesStep, workspaceStep, inspectorStep]
+    return [modeStep, piecesStep, workspaceStep, inspectorStep, treeStep]
   }, [isPhone, mode])
 
   const startTour = useCallback(() => {
@@ -1029,7 +1040,7 @@ export default function App({ device }: { device: DeviceClass }) {
     tone = 'warn'
   }
 
-  const renderStage = (mobile: boolean) => (
+  const renderStage = (mobile: boolean, overlay: ReactNode) => (
     <section className={mobile ? 'stage mobile-stage' : 'stage'} data-tour="workspace">
       {!mobile && coarse && rotateHint && (
         <div className="rotate-hint" role="status">
@@ -1121,6 +1132,8 @@ export default function App({ device }: { device: DeviceClass }) {
         </div>
       </div>
 
+      {overlay}
+
       {!mobile && (
         <div
           className={`statusbar tone-${tone}`}
@@ -1166,8 +1179,8 @@ export default function App({ device }: { device: DeviceClass }) {
         ? 'Taller'
         : mobileTab === 'pieces'
           ? 'Piezas'
-          : mobileTab === 'inspector'
-            ? 'Inspector'
+          : mobileTab === 'tree'
+            ? 'Árbol'
             : 'Más'
 
   const challengePanel = (
@@ -1227,6 +1240,29 @@ export default function App({ device }: { device: DeviceClass }) {
     />
   )
 
+  const inspectorOverlay = (
+    <div className="inspector-overlay" data-tour="inspector">
+      {selectedCell ? (
+        <>
+          <button
+            type="button"
+            className="inspector-overlay-close"
+            aria-label="Cerrar inspector"
+            onClick={() => setSelected(null)}
+          >
+            ×
+          </button>
+          {inspectorPanel}
+        </>
+      ) : (
+        <div className="inspector-hint">
+          <div className="panel-title">Inspector</div>
+          <p>Selecciona un componente del tablero para ver sus lecturas.</p>
+        </div>
+      )}
+    </div>
+  )
+
   const overlays = (
     <>
       <DataPanel
@@ -1256,6 +1292,7 @@ export default function App({ device }: { device: DeviceClass }) {
           setUnlocked(0)
           setDataOpen(false)
           setSuccessOpen(false)
+          setTreeOpen(false)
           resetIntro()
           resetTour()
           tourDismissedRef.current = false
@@ -1309,6 +1346,22 @@ export default function App({ device }: { device: DeviceClass }) {
         onTour={handleIntroTour}
       />
 
+      {treeOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={() => setTreeOpen(false)}
+        >
+          <div className="tree-modal" onMouseDown={(event) => event.stopPropagation()}>
+            <DevelopmentPanel
+              patents={workshop.patents}
+              patentProgress={patentProgress(workshop)}
+              onClose={() => setTreeOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
       <TourOverlay
         open={tourOpen}
         steps={tourSteps}
@@ -1324,7 +1377,7 @@ export default function App({ device }: { device: DeviceClass }) {
   if (isPhone) {
     return (
       <div className="app mobile-app">
-        <main className="mobile-workspace">{renderStage(true)}</main>
+        <main className="mobile-workspace">{renderStage(true, inspectorOverlay)}</main>
 
         <MobileDock
           activeTab={mobileTab}
@@ -1361,7 +1414,12 @@ export default function App({ device }: { device: DeviceClass }) {
               />
             </div>
           )}
-          {mobileTab === 'inspector' && inspectorPanel}
+          {mobileTab === 'tree' && (
+            <DevelopmentPanel
+              patents={workshop.patents}
+              patentProgress={patentProgress(workshop)}
+            />
+          )}
           {mobileTab === 'more' && (
             <div className="mobile-more" data-tour="mobile-more">
               <button
@@ -1459,6 +1517,14 @@ export default function App({ device }: { device: DeviceClass }) {
         >
           ?
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-tour="tree-open"
+          onClick={() => setTreeOpen(true)}
+        >
+          Árbol
+        </button>
         <button type="button" className="btn btn-ghost" onClick={() => setDataOpen(true)}>
           Datos
         </button>
@@ -1500,11 +1566,10 @@ export default function App({ device }: { device: DeviceClass }) {
           onResistorValue={setResistorValue}
         />
 
-        {renderStage(false)}
+        {renderStage(false, inspectorOverlay)}
 
         <aside className="sidebar">
           {mode === 'workshop' ? workshopPanel : challengePanel}
-          {inspectorPanel}
         </aside>
       </main>
 

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
-export type MobileTab = 'challenge' | 'workshop' | 'pieces' | 'inspector' | 'more'
+export type MobileTab = 'challenge' | 'workshop' | 'pieces' | 'tree' | 'more'
 
 interface TabDef {
   id: MobileTab
@@ -12,7 +12,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'challenge', label: 'Reto', glyph: '◎' },
   { id: 'pieces', label: 'Piezas', glyph: '▦' },
-  { id: 'inspector', label: 'Inspector', glyph: '⌕' },
+  { id: 'tree', label: 'Árbol', glyph: '⌁' },
   { id: 'workshop', label: 'Taller', glyph: '✦', needsWorkshop: true },
   { id: 'more', label: 'Más', glyph: '⋯' },
 ]
@@ -46,6 +46,13 @@ export default function MobileDock({
   onToggleExpanded,
   children,
 }: Props) {
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+
+  // Cada pestaña arranca arriba; el scroll de la anterior no se hereda.
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [activeTab])
+
   return (
     <section className={`mobile-dock ${expanded ? 'is-expanded' : ''}`} aria-label="Panel de juego">
       <button
@@ -75,7 +82,7 @@ export default function MobileDock({
         </span>
       </button>
 
-      <div className="mobile-dock-body" id="mobile-dock-body">
+      <div className="mobile-dock-body" id="mobile-dock-body" ref={bodyRef}>
         {children}
       </div>
 
