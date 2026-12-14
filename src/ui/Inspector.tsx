@@ -96,7 +96,7 @@ export default function Inspector({ cell, readout, brightness }: Props) {
             />
           </div>
           <span className={`small ${cell.burned ? 'danger' : 'muted'}`}>
-            {cell.burned ? 'Fundida.' : `${Math.round(brightness * 100)} % de su brillo nominal`}
+            {cell.burned ? 'Fundida' : `${Math.round(brightness * 100)} %`}
           </span>
         </div>
       )}
@@ -106,20 +106,6 @@ export default function Inspector({ cell, readout, brightness }: Props) {
           <span className="readout-label">Estado</span>
           <span className="readout-value">{cell.closed ? 'Cerrado · conduce' : 'Abierto · corta'}</span>
         </div>
-      )}
-
-      {cell.kind === 'resistor' && (
-        <p className="muted small">
-          Para cambiarla, bórrala y coloca una nueva desde Piezas.
-        </p>
-      )}
-
-      {cell.kind === 'battery' && (
-        <p className="muted small">Se calienta si la cortocircuitas.</p>
-      )}
-
-      {cell.kind === 'transistor' && (
-        <p className="muted small">La base detecta tensión; no consume corriente.</p>
       )}
     </section>
   )

@@ -262,8 +262,8 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
   Pestañas Reto, Piezas, Árbol, Taller y Más. El tablero conserva pan/zoom; la página no
   scrollea en móvil. El estado del dock dura solo la sesión.
 - **Inspector overlay**: las lecturas del componente seleccionado viven en una tarjeta flotante
-  semi-transparente (70 %) en la esquina inferior derecha del tablero. Es solo lectura: no
-  incluye botones de Rotar ni Quitar.
+  semi-transparente (60 %) en la esquina inferior derecha del tablero. Es solo lectura y
+  muestra únicamente los datos del componente, sin botones de Rotar ni Quitar.
 - **Árbol de desarrollo**: primer boceto persistente en UI. Muestra Electricidad como hecho,
   el hito Transistor bloqueado hasta la primera patente y los siguientes hitos. Accesible
   desde la pestaña Árbol en móvil y el botón Árbol en escritorio.
