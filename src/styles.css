@@ -818,6 +818,10 @@ button {
   grid-template-columns: 1fr;
 }
 
+.readout-grid + .readout-grid {
+  margin-top: 6px;
+}
+
 .readout-grid > div {
   display: flex;
   flex-direction: column;
