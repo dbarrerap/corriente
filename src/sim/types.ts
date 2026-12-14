@@ -3,7 +3,7 @@
  * Todo aquí es puro: no hay React, ni DOM, ni tiempo real.
  */
 
-export type Kind = 'wire' | 'battery' | 'lamp' | 'resistor' | 'switch'
+export type Kind = 'wire' | 'battery' | 'lamp' | 'resistor' | 'switch' | 'transistor'
 
 /** 0 = horizontal (izquierda/derecha), 1 = vertical (arriba/abajo). */
 export type Rot = 0 | 1
@@ -22,6 +22,9 @@ export interface Cell {
   /** La lámpara se ha fundido: circuito abierto permanente. */
   burned?: boolean
 }
+
+/** Terminales de un transistor: base, colector y emisor. */
+export type TransistorTerminal = 'base' | 'collector' | 'emitter'
 
 export interface Board {
   w: number
@@ -42,6 +45,12 @@ export interface Readout {
   current: number
   /** Potencia disipada, en vatios. */
   power: number
+  /** Tensión base-emisor, solo transistor. */
+  vbe?: number
+  /** Corriente de base, solo transistor (0 en el modelo de interruptor). */
+  baseCurrent?: number
+  /** Estado de conducción del transistor. */
+  on?: boolean
 }
 
 export interface Snapshot {

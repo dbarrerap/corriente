@@ -38,7 +38,7 @@ Abre `http://localhost:5173`. La primera vez verás una presentación con el obj
 después puedes reabrirla con el botón **?** de la barra superior.
 
 ```bash
-npm test      # 66 tests del solver, el motor, los retos, el estudio, el taller y los dispositivos
+npm test      # 70 tests del solver, el motor, los retos, el estudio, el taller, el transistor y los dispositivos
 npm run build # typecheck + build de producción
 npm run e2e   # verificación en Chromium (requiere `npm run dev` en otra terminal)
 npm run smoke # verifica el build de producción (requiere `npm run preview`)
@@ -220,8 +220,11 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Quemado**: si la temperatura supera 1,8× durante 0,55 s, la lámpara pasa a circuito
   abierto. Es reversible con **Reparar**.
 - **Cortocircuito**: se marca cuando la pila entrega más de 6 A.
-- Los cables son conectividad pura (0 Ω); los componentes tienen dos terminales que solo
-  conectan por sus lados activos.
+- Los cables son conectividad pura (0 Ω); los componentes de dos terminales solo conectan por
+  sus lados activos. El transistor de desarrollo usa tres terminales: base, colector y emisor.
+- **Transistor (modelo A)**: la base detecta tensión sin consumir corriente. El colector-emisor
+  conduce con `Vbe ≥ 0,65 V` y se abre por debajo de `0,50 V`; el solver itera el estado hasta
+  converger.
 - Cada lectura expone la **caída de tensión del componente** y la **tensión del nodo**
   respecto a la masa. La sonda lee esta última sobre un cable del circuito.
 
@@ -260,9 +263,14 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Tour de la interfaz**: onboarding no bloqueante con spotlight y tarjetas ancladas. Recorre
   retos, piezas, tablero e inspector (y Más en móvil). Los pasos son manuales
   (Siguiente/Anterior), se puede saltar y se reabre desde **?**.
+- **Fundación del transistor (solo desarrollo)**: transistor de una celda con base, colector y
+  emisor; modelo de interruptor con umbral e histéresis. Se puede probar en el taller con
+  `?taller=1&era1=1&chispas=300`. No forma parte de los retos de la Era 0 ni del build de
+  producción.
 - Los tableros de taller guardados con 26×15 o 17×10 se trasladan al 15×15 al cargar si el
   circuito cabe; si no cabe, se conservan intactos para no recortarlo.
-- Solo era 0 jugable. La era 1 (transistor) aparece como teaser tras la primera patente.
+- **Era 0 jugable**. La fundación del transistor existe en modo desarrollo; la Era 1 completa,
+  el árbol de desarrollo y sus retos aún no están integrados.
 
 ## Siguiente paso sugerido
 

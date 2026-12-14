@@ -169,7 +169,7 @@ export default function BoardCanvas({
             ctx.arc(cx, cy, radius, 0, Math.PI * 2)
             ctx.fill()
           }
-          drawComponent(ctx, cell, x, y, brightness, power)
+          drawComponent(ctx, cell, x, y, brightness, power, readout?.on ?? false)
         }
       }
 
@@ -377,6 +377,7 @@ function drawComponent(
   y: number,
   brightness: number,
   power: number,
+  on = false,
 ) {
   const cx = x * C + C / 2
   const cy = y * C + C / 2
@@ -487,18 +488,52 @@ function drawComponent(
       ctx.stroke()
       break
     }
+    case 'transistor': {
+      ctx.strokeStyle = on ? COLORS.flow : COLORS.symbolDim
+      ctx.beginPath()
+      ctx.moveTo(-half, 0)
+      ctx.lineTo(-7, 0)
+      ctx.moveTo(-7, -10)
+      ctx.lineTo(-7, 10)
+      // Colector (arriba) y emisor (abajo).
+      ctx.moveTo(-7, -4)
+      ctx.lineTo(4, -13)
+      ctx.lineTo(0, -half)
+      ctx.moveTo(-7, 4)
+      ctx.lineTo(4, 13)
+      ctx.lineTo(0, half)
+      ctx.stroke()
+      // Flecha del emisor.
+      ctx.beginPath()
+      ctx.moveTo(4, 13)
+      ctx.lineTo(0, 9)
+      ctx.moveTo(4, 13)
+      ctx.lineTo(1, 10)
+      ctx.stroke()
+      break
+    }
   }
 
   // Terminales visibles y marca de orientación (pin 1). Al rotar, la marca y
   // los bornes giran con la pieza: en tablet se distingue horizontal de vertical.
   ctx.shadowBlur = 0
   ctx.fillStyle = COLORS.symbolDim
-  ctx.beginPath()
-  ctx.arc(-half, 0, 2.6, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.beginPath()
-  ctx.arc(half, 0, 2.6, 0, Math.PI * 2)
-  ctx.fill()
+  const terminals =
+    cell.kind === 'transistor'
+      ? [
+          [-half, 0],
+          [0, -half],
+          [0, half],
+        ]
+      : [
+          [-half, 0],
+          [half, 0],
+        ]
+  for (const [tx, ty] of terminals) {
+    ctx.beginPath()
+    ctx.arc(tx, ty, 2.6, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.fillStyle = COLORS.amber
   ctx.beginPath()
   ctx.arc(-half + 5, -half + 5, 2, 0, Math.PI * 2)

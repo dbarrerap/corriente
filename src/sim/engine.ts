@@ -33,6 +33,13 @@ const SWITCH_R_ON = 0.02
 const SWITCH_R_OFF = 1e8
 const SHORT_CIRCUIT_A = 6
 
+// Modelo A: interruptor controlado por tensión con base de alta impedancia.
+const TRANSISTOR_VTH_ON = 0.65
+const TRANSISTOR_VTH_OFF = 0.5
+const TRANSISTOR_R_ON = 5
+const TRANSISTOR_R_OFF = 1e8
+const TRANSISTOR_BASE_R = 1e9
+
 export const BOARD_W = 15
 export const BOARD_H = 15
 
@@ -43,6 +50,7 @@ export class Engine {
   snapshot: Snapshot
   private netlist: Netlist
   private dirty = true
+  private transistorOn = new Map<number, boolean>()
   private listeners = new Set<() => void>()
   /** Se incrementa en cada cambio estructural, para que React se entere. */
   version = 0
@@ -87,6 +95,7 @@ export class Engine {
     }
     this.board = next
     this.netlist = buildNetlist(next)
+    this.transistorOn.clear()
     this.dirty = true
     this.notify()
   }
@@ -180,43 +189,77 @@ export class Engine {
     const index = new Int32Array(n).fill(-1)
     let m = 0
     for (let i = 0; i < n; i++) if (i !== nl.ground) index[i] = m++
-    const G = new Float64Array(m * m)
-    const rhs = new Float64Array(m)
 
-    const stamp = (a: number, b: number, g: number) => {
-      const ia = index[a]
-      const ib = index[b]
-      if (ia >= 0) G[ia * m + ia] += g
-      if (ib >= 0) G[ib * m + ib] += g
-      if (ia >= 0 && ib >= 0) {
-        G[ia * m + ib] -= g
-        G[ib * m + ia] -= g
+    const solve = (states: Map<number, boolean>): Float64Array => {
+      const G = new Float64Array(m * m)
+      const rhs = new Float64Array(m)
+
+      const stamp = (a: number, b: number, g: number) => {
+        const ia = index[a]
+        const ib = index[b]
+        if (ia >= 0) G[ia * m + ia] += g
+        if (ib >= 0) G[ib * m + ib] += g
+        if (ia >= 0 && ib >= 0) {
+          G[ia * m + ib] -= g
+          G[ib * m + ia] -= g
+        }
       }
+
+      const battery = nl.battery
+      if (battery) {
+        const g = 1 / BATTERY_R
+        stamp(battery.a, battery.b, g)
+        // Norton: fuente de corriente V/R inyectando en el terminal positivo.
+        const I = BATTERY_V * g
+        const ia = index[battery.a]
+        const ib = index[battery.b]
+        if (ia >= 0) rhs[ia] += I
+        if (ib >= 0) rhs[ib] -= I
+      }
+
+      for (const el of nl.elements) {
+        if (el.kind === 'battery') continue
+        stamp(el.a, el.b, 1 / this.resistance(this.board.cells[el.cell]!))
+      }
+
+      for (const t of nl.transistors) {
+        // La base no conduce en el modelo A, pero necesita una referencia
+        // eléctrica para no dejar su red flotante.
+        stamp(t.base, t.emitter, 1 / TRANSISTOR_BASE_R)
+        const on = states.get(t.cell) ?? false
+        stamp(t.collector, t.emitter, 1 / (on ? TRANSISTOR_R_ON : TRANSISTOR_R_OFF))
+      }
+
+      const solution = m > 0 ? solveLinear(G, rhs, m) : new Float64Array(0)
+      const voltage = new Float64Array(n)
+      for (let i = 0; i < n; i++) {
+        const k = index[i]
+        voltage[i] = k >= 0 ? solution[k] : 0
+      }
+      return voltage
     }
 
-    const battery = nl.battery
-    if (battery) {
-      const g = 1 / BATTERY_R
-      stamp(battery.a, battery.b, g)
-      // Norton: fuente de corriente V/R inyectando en el terminal positivo.
-      const I = BATTERY_V * g
-      const ia = index[battery.a]
-      const ib = index[battery.b]
-      if (ia >= 0) rhs[ia] += I
-      if (ib >= 0) rhs[ib] -= I
+    const states = new Map(this.transistorOn)
+    let voltage = solve(states)
+    // Resolución iterativa del estado de los transistores. La histéresis
+    // evita que una compuerta oscile alrededor del umbral.
+    for (let iteration = 0; iteration < 12; iteration++) {
+      let changed = false
+      for (const t of nl.transistors) {
+        const vbe = voltage[t.base] - voltage[t.emitter]
+        const on = states.get(t.cell) ?? false
+        let next = on
+        if (!on && vbe >= TRANSISTOR_VTH_ON) next = true
+        else if (on && vbe <= TRANSISTOR_VTH_OFF) next = false
+        if (next !== on) {
+          states.set(t.cell, next)
+          changed = true
+        }
+      }
+      if (!changed) break
+      voltage = solve(states)
     }
-
-    for (const el of nl.elements) {
-      if (el.kind === 'battery') continue
-      stamp(el.a, el.b, 1 / this.resistance(this.board.cells[el.cell]!))
-    }
-
-    const solution = m > 0 ? solveLinear(G, rhs, m) : new Float64Array(0)
-    const voltage = new Float64Array(n)
-    for (let i = 0; i < n; i++) {
-      const k = index[i]
-      voltage[i] = k >= 0 ? solution[k] : 0
-    }
+    this.transistorOn = states
 
     const readouts: (Readout | null)[] = new Array(this.board.w * this.board.h).fill(null)
     const brightness: number[] = new Array(this.board.w * this.board.h).fill(0)
@@ -261,12 +304,30 @@ export class Engine {
       }
     }
 
+    for (const t of nl.transistors) {
+      const on = states.get(t.cell) ?? false
+      const vbe = voltage[t.base] - voltage[t.emitter]
+      const vce = voltage[t.collector] - voltage[t.emitter]
+      const current = vce / (on ? TRANSISTOR_R_ON : TRANSISTOR_R_OFF)
+      const power = Math.abs(vce * current)
+      peakCurrent = Math.max(peakCurrent, Math.abs(current))
+      const readout = readouts[t.cell]
+      if (readout) {
+        readout.voltage = vce
+        readout.current = current
+        readout.power = power
+        readout.vbe = vbe
+        readout.baseCurrent = 0
+        readout.on = on
+      }
+    }
+
     this.snapshot = {
       nodes: n,
       readouts,
       batteryCurrent,
       batteryPower,
-      hasBattery: Boolean(battery),
+      hasBattery: Boolean(nl.battery),
       shortCircuit: Math.abs(batteryCurrent) > SHORT_CIRCUIT_A,
       brightness,
       peakCurrent,

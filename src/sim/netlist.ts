@@ -2,9 +2,10 @@
  * Construcción del netlist a partir del tablero de celdas.
  *
  * Cada celda de cable es un conductor que se une a cualquier vecino que
- * presente un terminal hacia ella. Los componentes tienen dos terminales
- * (izquierda/derecha si están en horizontal, arriba/abajo si están en
- * vertical). Los cables no tienen resistencia propia: son pura conectividad.
+ * presente un terminal hacia ella. Los componentes de dos terminales los
+ * reparten según su rotación; el transistor añade una base en un lateral y
+ * colector/emisor en el eje perpendicular. Los cables no tienen resistencia
+ * propia: son pura conectividad.
  */
 
 import type { Board, Cell, Kind } from './types'
@@ -39,6 +40,19 @@ export function connectedSides(board: Board, x: number, y: number): boolean[] {
 
 export function terminalAt(cell: Cell, side: number): number {
   if (cell.kind === 'wire') return 0
+  if (cell.kind === 'transistor') {
+    // 0 = base, 1 = colector, 2 = emisor.
+    if (cell.rot === 0) {
+      if (side === 0) return 0
+      if (side === 2) return 1
+      if (side === 3) return 2
+      return -1
+    }
+    if (side === 2) return 0
+    if (side === 1) return 1
+    if (side === 0) return 2
+    return -1
+  }
   if (cell.rot === 0) {
     if (side === 0) return 0
     if (side === 1) return 1
@@ -49,13 +63,22 @@ export function terminalAt(cell: Cell, side: number): number {
   return -1
 }
 
+export type TwoTerminalKind = Exclude<Kind, 'wire' | 'transistor'>
+
 export interface NetlistElement {
-  kind: Exclude<Kind, 'wire'>
+  kind: TwoTerminalKind
   cell: number
   a: number
   b: number
   value: number
   closed: boolean
+}
+
+export interface TransistorElement {
+  cell: number
+  base: number
+  collector: number
+  emitter: number
 }
 
 export interface Netlist {
@@ -64,10 +87,11 @@ export interface Netlist {
   elements: NetlistElement[]
   /** Red del terminal 0 de cada celda (-1 si está vacía). */
   netAt: Int32Array
+  transistors: TransistorElement[]
   battery: NetlistElement | null
 }
 
-export const NOMINAL: Record<Exclude<Kind, 'wire'>, number> = {
+export const NOMINAL: Record<TwoTerminalKind, number> = {
   battery: 9,
   lamp: 10,
   resistor: 100,
@@ -77,7 +101,7 @@ export const NOMINAL: Record<Exclude<Kind, 'wire'>, number> = {
 export function buildNetlist(board: Board): Netlist {
   const { w, h, cells } = board
   const total = w * h
-  const parent = new Int32Array(total * 2)
+  const parent = new Int32Array(total * 3)
   for (let i = 0; i < parent.length; i++) parent[i] = i
 
   const find = (start: number): number => {
@@ -94,7 +118,7 @@ export function buildNetlist(board: Board): Netlist {
     if (ra !== rb) parent[rb] = ra
   }
 
-  const port = (index: number, terminal: number) => index * 2 + terminal
+  const port = (index: number, terminal: number) => index * 3 + terminal
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -120,7 +144,7 @@ export function buildNetlist(board: Board): Netlist {
   for (let i = 0; i < total; i++) {
     const cell = cells[i]
     if (!cell) continue
-    const terminals = cell.kind === 'wire' ? 1 : 2
+    const terminals = cell.kind === 'wire' ? 1 : cell.kind === 'transistor' ? 3 : 2
     for (let p = 0; p < terminals; p++) {
       const root = find(port(i, p))
       if (!ids.has(root)) ids.set(root, ids.size)
@@ -131,7 +155,7 @@ export function buildNetlist(board: Board): Netlist {
   const elements: NetlistElement[] = []
   for (let i = 0; i < total; i++) {
     const cell = cells[i]
-    if (!cell || cell.kind === 'wire') continue
+    if (!cell || cell.kind === 'wire' || cell.kind === 'transistor') continue
     const a = ids.get(find(port(i, 0)))
     const b = ids.get(find(port(i, 1)))
     if (a === undefined || b === undefined) continue
@@ -143,6 +167,17 @@ export function buildNetlist(board: Board): Netlist {
       value: cell.value ?? NOMINAL[cell.kind],
       closed: cell.closed ?? false,
     })
+  }
+
+  const transistors: TransistorElement[] = []
+  for (let i = 0; i < total; i++) {
+    const cell = cells[i]
+    if (cell?.kind !== 'transistor') continue
+    const base = ids.get(find(port(i, 0)))
+    const collector = ids.get(find(port(i, 1)))
+    const emitter = ids.get(find(port(i, 2)))
+    if (base === undefined || collector === undefined || emitter === undefined) continue
+    transistors.push({ cell: i, base, collector, emitter })
   }
 
   const battery = elements.find((e) => e.kind === 'battery') ?? null
@@ -172,6 +207,7 @@ export function buildNetlist(board: Board): Netlist {
     ground,
     elements,
     netAt,
+    transistors,
     battery,
   }
 }

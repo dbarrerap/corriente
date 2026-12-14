@@ -6,6 +6,7 @@ const NAMES: Record<Cell['kind'], string> = {
   lamp: 'Lámpara',
   resistor: 'Resistencia',
   switch: 'Interruptor',
+  transistor: 'Transistor',
 }
 
 interface Props {
@@ -55,7 +56,7 @@ export default function Inspector({
         {cell.kind !== 'wire' && <span className="chip">{cell.rot === 0 ? 'horizontal' : 'vertical'}</span>}
       </div>
 
-      {readout && cell.kind !== 'wire' && (
+      {readout && cell.kind !== 'wire' && cell.kind !== 'transistor' && (
         <div className="readout-grid">
           <div>
             <span className="readout-label">Tensión</span>
@@ -79,6 +80,30 @@ export default function Inspector({
             <span className="readout-value">{Math.abs(readout.nodeVoltage).toFixed(2)} V</span>
           </div>
         </div>
+      )}
+
+      {cell.kind === 'transistor' && (
+        <div className="readout-grid">
+          <div>
+            <span className="readout-label">Tensión B-E</span>
+            <span className="readout-value">{(readout?.vbe ?? 0).toFixed(2)} V</span>
+          </div>
+          <div>
+            <span className="readout-label">Tensión C-E</span>
+            <span className="readout-value">{Math.abs(readout?.voltage ?? 0).toFixed(2)} V</span>
+          </div>
+          <div>
+            <span className="readout-label">Estado</span>
+            <span className="readout-value">{readout?.on ? 'Conduce' : 'Corte'}</span>
+          </div>
+        </div>
+      )}
+
+      {cell.kind === 'transistor' && (
+        <p className="muted small">
+          Modelo de interruptor: la base detecta tensión, no consume corriente. Rótalo para
+          orientar base, colector y emisor.
+        </p>
       )}
 
       {cell.kind === 'resistor' && (

@@ -751,6 +751,33 @@ await phone.waitForTimeout(200)
 await phone.screenshot({ path: `${OUT}/19-movil.png` })
 await phoneContext.close()
 
+
+// Fundación Era 1: transistor en taller de desarrollo.
+const devContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const dev = await devContext.newPage()
+dev.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+dev.on('pageerror', (err) => errors.push(String(err)))
+await dev.goto(`${URL}?taller=1&era1=1&chispas=300`, { waitUntil: 'networkidle' })
+await dev.waitForTimeout(400)
+await dismissIntro(dev)
+await dismissTour(dev)
+if ((await dev.getByRole('button', { name: /Transistor/ }).count()) !== 1) {
+  throw new Error('La herramienta Transistor no está disponible en el taller de desarrollo')
+}
+await dev.getByRole('button', { name: /Transistor/ }).click()
+const devBox = await dev.locator('canvas.board').boundingBox()
+if (!devBox) throw new Error('El tablero de desarrollo no tiene caja')
+await dev.mouse.click(devBox.x + devBox.width / 2, devBox.y + devBox.height / 2)
+await dev.waitForTimeout(300)
+const inspectorText = await dev.locator('.inspector').innerText()
+if (!/transistor/i.test(inspectorText) || !/tensi[oó]n b-e/i.test(inspectorText)) {
+  throw new Error(`El inspector no muestra el transistor: ${inspectorText}`)
+}
+await dev.screenshot({ path: `${OUT}/20-era1-transistor.png` })
+await devContext.close()
+
 await browser.close()
 
 if (errors.length) {
@@ -758,5 +785,5 @@ if (errors.length) {
   process.exit(1)
 }
 console.log(
-  'OK: retos, taller, patente, tablet, móvil, tour, dock, sonda, panel de datos, encuesta, JSON, persistencia y reset verificados.',
+  'OK: retos, taller, patente, tablet, móvil, tour, dock, sonda, panel de datos, encuesta, JSON, persistencia, reset y transistor verificados.',
 )

@@ -82,13 +82,16 @@ const DT = 1 / 120
 const SUCCESS_MODAL_DELAY = 800
 const TITLES = Object.fromEntries(CHALLENGES.map((challenge) => [challenge.id, challenge.title]))
 
+const DEV_ERA1 = import.meta.env.DEV && new URLSearchParams(window.location.search).has('era1')
+
 const WORKSHOP_BASE: ChallengeTool[] = ['wire', 'battery', 'lamp', 'resistor']
 
 /** El taller empieza con el kit del reto 1 y crece con las lecciones. */
-function workshopTools(unlocked: number): ChallengeTool[] {
+function workshopTools(unlocked: number, era1 = false): ChallengeTool[] {
   const tools = [...WORKSHOP_BASE]
   if (unlocked >= 3) tools.push('switch')
   if (unlocked >= 5) tools.push('probe')
+  if (era1) tools.push('transistor')
   return tools
 }
 
@@ -170,6 +173,7 @@ const HOTKEYS: Record<string, Tool> = {
   '5': 'resistor',
   '6': 'switch',
   '7': 'probe',
+  '8': 'transistor',
   '0': 'erase',
 }
 
@@ -248,7 +252,7 @@ export default function App({ device }: { device: DeviceClass }) {
 
   const workshopUnlocked = unlocked >= 1
   const activeTools: ChallengeTool[] =
-    mode === 'workshop' ? workshopTools(unlocked) : CHALLENGES[challengeIndex].tools
+    mode === 'workshop' ? workshopTools(unlocked, DEV_ERA1) : CHALLENGES[challengeIndex].tools
 
   const noticeTimer = useRef<number | null>(null)
   const flash = useCallback((text: string) => {
@@ -921,7 +925,7 @@ export default function App({ device }: { device: DeviceClass }) {
       } else if (HOTKEYS[key]) {
         const candidate = HOTKEYS[key]
         const allowedTools =
-          mode === 'workshop' ? workshopTools(unlocked) : CHALLENGES[challengeIndex].tools
+          mode === 'workshop' ? workshopTools(unlocked, DEV_ERA1) : CHALLENGES[challengeIndex].tools
         const allowed =
           candidate === 'select' ||
           candidate === 'erase' ||

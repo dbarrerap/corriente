@@ -70,6 +70,15 @@ export default function SymbolIcon({ kind, size = 22 }: Props) {
           <path d="M8 12l8-6" />
         </svg>
       )
+    case 'transistor':
+      return (
+        <svg {...common}>
+          <path d="M3 12h6" />
+          <path d="M9 5v14" />
+          <path d="M9 8l7-4M9 16l7 4" />
+          <path d="M16 12h5" />
+        </svg>
+      )
     case 'probe':
       return (
         <svg {...common}>

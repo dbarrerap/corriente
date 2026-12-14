@@ -12,6 +12,7 @@ const LABEL: Record<Tool, string> = {
   lamp: 'Lámpara',
   resistor: 'Resistencia',
   switch: 'Interruptor',
+  transistor: 'Transistor',
   probe: 'Sonda',
   erase: 'Borrar',
 }
@@ -23,6 +24,7 @@ const HOTKEY: Record<Tool, string> = {
   lamp: '4',
   resistor: '5',
   switch: '6',
+  transistor: '8',
   probe: '7',
   erase: '0',
 }
