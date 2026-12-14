@@ -64,6 +64,10 @@ arranca a 1×; en teléfono arranca a 2× para que las celdas sean cómodas. Con
 arrastrarlo para desplazarse. En horizontal el tablero gana espacio y el aviso de orientación
 desaparece.
 
+La sonda muestra la tensión del nodo y, cuando el reto tiene límite de consumo, también la
+corriente que entrega la pila. En el reto 6 esto hace visible por qué un divisor de 20/10 Ω
+da la tensión correcta pero consume demasiado.
+
 La colocación es directa: **el primer toque coloca y el segundo, sobre la misma pieza, la
 rota**. No hay vista previa. Para accionar un interruptor hay que elegir **Seleccionar**;
 cualquier herramienta de componente solo coloca, rota o selecciona. La pila ya no cambia

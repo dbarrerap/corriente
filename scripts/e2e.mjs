@@ -348,6 +348,9 @@ await page.waitForTimeout(1500)
 const probeRow = await page.locator('.probe-readout').innerText()
 const probeValue = probeRow.match(/([\d.]+)\s*V/)
 if (!probeValue) throw new Error(`La sonda no muestra lectura: ${probeRow}`)
+if (!/pila/i.test(probeRow) || !/mA/.test(probeRow)) {
+  throw new Error(`La sonda no muestra la corriente de la pila: ${probeRow}`)
+}
 const volts = Number(probeValue[1])
 if (!(volts > 2.7 && volts < 3.3)) {
   throw new Error(`La sonda no está en la ventana del divisor: ${probeRow}`)

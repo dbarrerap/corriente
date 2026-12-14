@@ -750,12 +750,23 @@ button {
   margin: 10px 0 12px;
   padding: 8px 10px;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   border: 1px dashed rgba(255, 181, 69, 0.4);
   border-radius: 5px;
   background: rgba(255, 181, 69, 0.05);
   font-family: var(--mono);
+}
+
+.probe-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.probe-line + .probe-line {
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 181, 69, 0.14);
 }
 
 .probe-readout .probe-label {
@@ -777,15 +788,16 @@ button {
   color: var(--muted);
 }
 
-.probe-readout.is-ok {
-  border-color: rgba(125, 255, 178, 0.45);
-  background: rgba(125, 255, 178, 0.06);
-}
-
-.probe-readout.is-ok .probe-label,
-.probe-readout.is-ok .probe-value {
+.probe-line.is-ok .probe-label,
+.probe-line.is-ok .probe-value {
   color: var(--green);
   text-shadow: 0 0 8px rgba(125, 255, 178, 0.35);
+}
+
+.probe-line.is-bad .probe-label,
+.probe-line.is-bad .probe-value {
+  color: var(--red);
+  text-shadow: 0 0 8px rgba(255, 107, 107, 0.3);
 }
 
 .restart {

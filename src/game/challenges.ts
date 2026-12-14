@@ -45,6 +45,8 @@ export interface Challenge {
   successNote?: string
   /** Si existe, el reto exige una lectura de sonda dentro de esta ventana. */
   probe?: { min: number; max: number }
+  /** Límite opcional de corriente de la pila para retos con sonda. */
+  maxCurrent?: number
   check(board: Board, snap: Snapshot, dt: number, st: ChallengeRuntime): ChallengeResult
 }
 
@@ -206,6 +208,7 @@ export const CHALLENGES: Challenge[] = [
     specs: ['Pila: 9 V', 'Objetivo: 2,7–3,3 V', 'Consumo máximo: 50 mA'],
     tools: ['wire', 'battery', 'resistor', 'probe'],
     probe: { min: 2.7, max: 3.3 },
+    maxCurrent: 0.05,
     successNote:
       'Ese punto medio ya es una señal: una tensión que otro circuito puede leer sin cargarla. Es la puerta de la era 1.',
     check(_board, snap, dt, st) {

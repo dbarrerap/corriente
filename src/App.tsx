@@ -1175,6 +1175,7 @@ export default function App({ device }: { device: DeviceClass }) {
       success={success}
       stats={runStats}
       probeVoltage={snap.probeVoltage}
+      batteryCurrent={snap.batteryCurrent}
       unlocked={unlocked}
       workshopUnlocked={workshopUnlocked}
       onWorkshop={enterWorkshop}

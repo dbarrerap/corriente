@@ -8,6 +8,7 @@ interface Props {
   success: boolean
   stats: { seconds: number; burns: number } | null
   probeVoltage: number | null
+  batteryCurrent: number
   onNext: () => void
   onRestart: () => void
   onSelect: (index: number) => void
@@ -30,6 +31,7 @@ export default function ChallengePanel({
   success,
   stats,
   probeVoltage,
+  batteryCurrent,
   onNext,
   onRestart,
   onSelect,
@@ -106,14 +108,33 @@ export default function ChallengePanel({
       </dl>
 
       {challenge.probe && (
-        <div className={`probe-readout ${success ? 'is-ok' : ''}`}>
-          <span className="probe-label">Sonda</span>
-          <span className="probe-value">
-            {probeVoltage == null ? 'sin colocar' : `${Math.abs(probeVoltage).toFixed(2)} V`}
-          </span>
-          <span className="probe-target">
-            objetivo {challenge.probe.min.toFixed(1)}–{challenge.probe.max.toFixed(1)} V
-          </span>
+        <div className="probe-readout">
+          <div
+            className={`probe-line ${probeVoltage != null && probeVoltage >= challenge.probe.min && probeVoltage <= challenge.probe.max ? 'is-ok' : 'is-bad'}`}
+          >
+            <span className="probe-label">Sonda</span>
+            <span className="probe-value">
+              {probeVoltage == null ? 'sin colocar' : `${Math.abs(probeVoltage).toFixed(2)} V`}
+            </span>
+            <span className="probe-target">
+              objetivo {challenge.probe.min.toFixed(1)}–{challenge.probe.max.toFixed(1)} V
+            </span>
+          </div>
+          {challenge.maxCurrent != null && (
+            <div
+              className={`probe-line ${Math.abs(batteryCurrent) <= challenge.maxCurrent ? 'is-ok' : 'is-bad'}`}
+            >
+              <span className="probe-label">Pila</span>
+              <span className="probe-value">
+                {Math.abs(batteryCurrent) >= 1
+                  ? `${Math.abs(batteryCurrent).toFixed(2)} A`
+                  : `${Math.round(Math.abs(batteryCurrent) * 1000)} mA`}
+              </span>
+              <span className="probe-target">
+                máximo {Math.round(challenge.maxCurrent * 1000)} mA
+              </span>
+            </div>
+          )}
         </div>
       )}
 
