@@ -554,6 +554,10 @@ const navLabels = await phone.locator('.mobile-nav-item').allInnerTexts()
 if (navLabels.length !== 5) {
   throw new Error(`La barra inferior no tiene 5 secciones: ${JSON.stringify(navLabels)}`)
 }
+const navOrder = navLabels.map((label) => label.replace(/\s+/g, ' ').trim()).join(' | ')
+if (!/Reto.*Piezas.*Inspector.*Taller.*Más/.test(navOrder)) {
+  throw new Error(`El orden de la barra inferior es incorrecto: ${navOrder}`)
+}
 const activeTab = (await phone.locator('.mobile-nav-item.is-active').innerText()).trim()
 if (!/taller/i.test(activeTab)) {
   throw new Error(`El dock no arranca en Taller: ${activeTab}`)

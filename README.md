@@ -78,8 +78,8 @@ y colocar otra. El Inspector muestra el valor y las lecturas, pero ya no permite
 
 En móvil el layout es distinto: la parte superior es solo el tablero y la inferior es un
 **dock fijo** con tarjetas y navegación. El dock arranca al 30 % de la altura y se puede
-expandir al 50 % tocando su cabecera; contiene las pestañas **Reto**, **Taller**, **Piezas**,
-**Inspector** y **Más**. El zoom vive en un overlay compacto sobre la esquina superior derecha
+expandir al 50 % tocando su cabecera; contiene las pestañas **Reto**, **Piezas**, **Inspector**,
+**Taller** y **Más**. El zoom vive en un overlay compacto sobre la esquina superior derecha
 del grid, sin ocupar una fila propia. En Reto, la cabecera muestra el título y el tagline del reto. La barra superior de escritorio no se muestra. La pestaña contextual cambia entre
 Retos y Taller, y Datos, la guía, reparar y reiniciar viven en **Más**. En escritorio y tablet
 se mantiene el layout anterior.
@@ -251,7 +251,7 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 - **Configuración en Piezas**: la Resistencia expande su fila para elegir el valor de la
   próxima pieza. El valor de una resistencia colocada queda fijo; el Inspector solo informa.
 - **Dock móvil**: grid arriba y panel inferior con tarjetas, 30 % por defecto y 50 % expandido.
-  Pestañas Reto, Taller, Piezas, Inspector y Más. El tablero conserva pan/zoom; la página no
+  Pestañas Reto, Piezas, Inspector, Taller y Más. El tablero conserva pan/zoom; la página no
   scrollea en móvil. El estado del dock dura solo la sesión.
 - **Tour de la interfaz**: onboarding no bloqueante con spotlight y tarjetas ancladas. Recorre
   retos, piezas, tablero e inspector (y Más en móvil). Los pasos son manuales

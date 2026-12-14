@@ -11,9 +11,9 @@ interface TabDef {
 
 const TABS: TabDef[] = [
   { id: 'challenge', label: 'Reto', glyph: '◎' },
-  { id: 'workshop', label: 'Taller', glyph: '✦', needsWorkshop: true },
   { id: 'pieces', label: 'Piezas', glyph: '▦' },
   { id: 'inspector', label: 'Inspector', glyph: '⌕' },
+  { id: 'workshop', label: 'Taller', glyph: '✦', needsWorkshop: true },
   { id: 'more', label: 'Más', glyph: '⋯' },
 ]
 
