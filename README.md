@@ -1,8 +1,8 @@
 # CORRIENTE
 
 Prototipo jugable de un incremental de ingeniería: de un electrón a una instrucción.
-Esta primera entrega cubre la **era 0 (electricidad)**: circuitos básicos, ley de Ohm y el
-primer paso hacia la lógica. Está pensado para **escritorio, tablet y teléfono**, con un
+Esta entrega cubre la **era 0 (electricidad)** completa y el primer vertical slice de la
+**era 1 (transistor)**: El grifo. Está pensado para **escritorio, tablet y teléfono**, con un
 tablero cuadrado que se adapta a la pantalla. En móvil usa un shell propio: grid arriba y
 dock inferior de tarjetas con navegación.
 
@@ -38,7 +38,7 @@ Abre `http://localhost:5173`. La primera vez verás una presentación con el obj
 después puedes reabrirla con el botón **?** de la barra superior.
 
 ```bash
-npm test      # 70 tests del solver, el motor, los retos, el estudio, el taller, el transistor y los dispositivos
+npm test      # 75 tests del solver, el motor, los retos, el estudio, el taller, el transistor y los dispositivos
 npm run build # typecheck + build de producción
 npm run e2e   # verificación en Chromium (requiere `npm run dev` en otra terminal)
 npm run smoke # verifica el build de producción (requiere `npm run preview`)
@@ -233,8 +233,8 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
 
 - La simulación corre en el hilo principal (el solver tarda microsegundos con decenas de
   nodos). `src/sim` no toca el DOM, así que moverla a un Web Worker es un cambio local.
-- **Progreso local** en `localStorage` (`corriente.progress.v1`): reto actual, desbloqueados
-  y mejor tiempo por reto.
+- **Progreso local** en `localStorage` (`corriente.progress.v2`): era activa, progreso y mejor
+  tiempo por era, y nodos de la Ruta. Los datos v1 se migran a la Era 0 al cargar.
 - **Taller local** en `localStorage` (`corriente.workshop.v1`): chispas, producción de la run,
   patentes, mejoras, recompensas cobradas, tablero y último modo. Al guardar se descarta el
   estado térmico: las lámparas vuelven sanas.
@@ -265,19 +265,19 @@ scripts/        E2E en Chromium, smoke del build y agregador de JSON de playtest
   semi-transparente (60 %) en la esquina inferior derecha del tablero. Es solo lectura y
   muestra únicamente los datos del componente, sin botones de Rotar ni Quitar.
 - **Ruta de desarrollo**: pantalla completa superpuesta, accesible desde la pestaña Ruta en
-  móvil y el botón Ruta en escritorio. Muestra Electricidad como hecho, el hito Transistor
-  bloqueado hasta la primera patente y los siguientes hitos.
+  móvil y el botón Ruta en escritorio. Cada patente da un punto; invertirlo en Transistor
+  desbloquea la Era 1. Los siguientes hitos siguen bloqueados.
 - **Tour de la interfaz**: onboarding no bloqueante con spotlight y tarjetas ancladas. Recorre
   retos, piezas, tablero e inspector (y Más en móvil). Los pasos son manuales
   (Siguiente/Anterior), se puede saltar y se reabre desde **?**.
-- **Fundación del transistor (solo desarrollo)**: transistor de una celda con base, colector y
-  emisor; modelo de interruptor con umbral e histéresis. Se puede probar en el taller con
-  `?taller=1&era1=1&chispas=300`. No forma parte de los retos de la Era 0 ni del build de
-  producción.
+- **Transistor de Era 1**: una celda con base, colector y emisor; modelo de interruptor con
+  umbral e histéresis. Para probarlo sin desbloquear la era se puede usar el taller de
+  desarrollo con `?taller=1&era1=1&chispas=300`. No forma parte de los retos de la Era 0.
 - Los tableros de taller guardados con 26×15 o 17×10 se trasladan al 15×15 al cargar si el
   circuito cabe; si no cabe, se conservan intactos para no recortarlo.
-- **Era 0 jugable**. La fundación del transistor existe en modo desarrollo; la Era 1 completa,
-  la ruta de desarrollo y sus retos aún no están integrados.
+- **Era 0 y primer reto de Era 1 jugables**. La Era 1 se desbloquea desde la Ruta con el primer
+  punto de patente; su vertical slice es **El grifo**. El resto de retos de Era 1 y el árbol
+  completo quedan pendientes.
 
 ## Siguiente paso sugerido
 

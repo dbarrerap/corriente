@@ -376,7 +376,7 @@ const retosMetric = await page
   .locator('.data-metric')
   .filter({ hasText: /retos/i })
   .innerText()
-if (!/3\s*\/\s*6/i.test(retosMetric)) {
+if (!/3\s*\/\s*7/i.test(retosMetric)) {
   throw new Error(`El panel no cuenta los retos completados: ${retosMetric}`)
 }
 
@@ -786,6 +786,43 @@ if (!/transistor/i.test(inspectorText) || !/tensi[oó]n b-e/i.test(inspectorText
 await dev.screenshot({ path: `${OUT}/20-era1-transistor.png` })
 await devContext.close()
 
+
+// Ruta funcional: patente, nodo Transistor, entrada y vuelta de era.
+const eraContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const era = await eraContext.newPage()
+era.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+era.on('pageerror', (err) => errors.push(String(err)))
+await era.goto(`${URL}?taller=1&chispas=300`, { waitUntil: 'networkidle' })
+await era.waitForTimeout(400)
+await dismissIntro(era)
+await dismissTour(era)
+await era.getByRole('button', { name: /Patentar y reiniciar/ }).click()
+await era.locator('.prestige-modal').waitFor({ state: 'visible', timeout: 3000 })
+await era.locator('.prestige-modal').getByRole('button', { name: /Seguir en el taller/ }).click()
+await era.getByRole('button', { name: 'Ruta', exact: true }).click()
+await era.getByRole('button', { name: /Desbloquear/ }).click()
+await era.getByRole('button', { name: 'Entrar a Era 1' }).click()
+await era.waitForTimeout(400)
+if (!/Era 1 · Transistor/i.test(await era.locator('.era-chip').innerText())) {
+  throw new Error('La entrada a Era 1 no actualizó el chip de era')
+}
+if ((await era.locator('.challenge h2').innerText()).trim() !== 'El grifo') {
+  throw new Error('La Era 1 no abrió el reto El grifo')
+}
+if ((await era.getByRole('button', { name: /Transistor/ }).count()) < 1) {
+  throw new Error('La paleta de Era 1 no ofrece el transistor')
+}
+await era.screenshot({ path: `${OUT}/21-era1-entrada.png` })
+await era.getByRole('button', { name: 'Ruta', exact: true }).click()
+await era.getByRole('button', { name: 'Volver a Era 0' }).click()
+await era.waitForTimeout(350)
+if (!/Era 0 · Electricidad/i.test(await era.locator('.era-chip').innerText())) {
+  throw new Error('No se pudo volver a Era 0 desde la Ruta')
+}
+await eraContext.close()
+
 await browser.close()
 
 if (errors.length) {
@@ -793,5 +830,5 @@ if (errors.length) {
   process.exit(1)
 }
 console.log(
-  'OK: retos, taller, patente, tablet, móvil, tour, dock, sonda, panel de datos, encuesta, JSON, persistencia, reset y transistor verificados.',
+  'OK: retos, taller, patente, tablet, móvil, tour, dock, sonda, panel de datos, encuesta, JSON, persistencia, reset, transistor y Era 1 verificados.',
 )

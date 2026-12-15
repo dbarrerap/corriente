@@ -38,7 +38,7 @@ const TRANSISTOR_VTH_ON = 0.65
 const TRANSISTOR_VTH_OFF = 0.5
 const TRANSISTOR_R_ON = 5
 const TRANSISTOR_R_OFF = 1e8
-const TRANSISTOR_BASE_R = 1e9
+const TRANSISTOR_BASE_R = 1e6
 
 export const BOARD_W = 15
 export const BOARD_H = 15

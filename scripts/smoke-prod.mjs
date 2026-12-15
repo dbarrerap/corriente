@@ -95,7 +95,7 @@ if ((await page.locator('.success-modal').count()) !== 1) {
 }
 
 const stored = await page.evaluate(() => ({
-  progress: JSON.parse(localStorage.getItem('corriente.progress.v1') ?? 'null'),
+  progress: JSON.parse(localStorage.getItem('corriente.progress.v2') ?? 'null'),
   study: JSON.parse(localStorage.getItem('corriente.study.v2') ?? 'null'),
 }))
 if (!stored.progress || stored.progress.unlocked < 1) {

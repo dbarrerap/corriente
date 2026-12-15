@@ -219,3 +219,63 @@ export const CHALLENGES: Challenge[] = [
     },
   },
 ]
+
+/**
+ * Primer reto de la era 1. Sirve como vertical slice: valida el transistor
+ * como interruptor y la transición desde la Ruta de desarrollo.
+ */
+export const CHALLENGES_ERA1: Challenge[] = [
+  {
+    id: 'el-grifo',
+    title: 'El grifo',
+    tagline: 'La base abre el paso',
+    brief:
+      'La lámpara debe encenderse cuando el interruptor de la base está cerrado y apagarse cuando se abre. El transistor es el grifo que deja pasar la corriente.',
+    objective: 'Con el interruptor cerrado la lámpara luce; con el interruptor abierto, se apaga.',
+    hint: 'Pon la lámpara y una resistencia en serie entre el positivo y el colector. El emisor va a masa y la base al positivo a través del interruptor. La base no consume corriente: solo necesita superar 0,65 V.',
+    hintDiagram: [
+      'pila(+) ──[R]──[lámpara]── colector',
+      '                              │',
+      '                           transistor',
+      '                              │',
+      'pila(−) ────────────────── emisor',
+      '',
+      'pila(+) ──[interruptor]── base',
+    ].join('\n'),
+    specs: ['Pila: 9 V', 'Lámpara: 3 V', 'Transistor: Vbe ≥ 0,65 V', 'Base: alta impedancia'],
+    tools: ['wire', 'battery', 'lamp', 'resistor', 'switch', 'transistor'],
+    successNote:
+      'El transistor ya funciona como interruptor. Con una tensión pequeña en la base, el colector deja pasar la corriente de la lámpara.',
+    check(board, snap, _dt, st) {
+      const lampValues = lamps(board, snap)
+      const switchList = switches(board)
+      const transistors = board.cells.flatMap((cell, index) =>
+        cell?.kind === 'transistor' ? [Boolean(snap.readouts[index]?.on)] : [],
+      )
+      const bright = lampValues.some((lamp) => lamp.brightness > 0.5)
+      const dark = lampValues.length > 0 && lampValues.every((lamp) => lamp.brightness < 0.12)
+      if (switchList.some((sw) => sw.closed) && bright && transistors.some(Boolean)) {
+        st.seenBright = true
+      }
+      if (
+        switchList.some((sw) => !sw.closed) &&
+        dark &&
+        transistors.length > 0 &&
+        transistors.every((on) => !on)
+      ) {
+        st.seenOff = true
+      }
+      return {
+        ok: st.seenBright && st.seenOff,
+        progress: (Number(st.seenBright) + Number(st.seenOff)) / 2,
+      }
+    },
+  },
+]
+
+export const ALL_CHALLENGES: Challenge[] = [...CHALLENGES, ...CHALLENGES_ERA1]
+
+export const ERA_CHALLENGES: Record<0 | 1, Challenge[]> = {
+  0: CHALLENGES,
+  1: CHALLENGES_ERA1,
+}

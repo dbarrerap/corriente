@@ -42,8 +42,8 @@ export default function PrestigeModal({ open, patents, onClose }: Props) {
         <div className="prestige-era">
           <span className="era-chip">Era 1 · Transistor</span>
           <p>
-            El expediente queda abierto. Cuando el taller vuelva a producir, la siguiente era
-            empezará por una pieza que no es un cable: el transistor.
+            La primera patente te da un punto de desarrollo. Abre la Ruta y desbloquea el nodo
+            Transistor para entrar en la Era 1.
           </p>
         </div>
         <button type="button" className="btn btn-primary prestige-close" onClick={onClose}>

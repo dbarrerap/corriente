@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { Engine } from './sim/engine'
 import {
-  CHALLENGES,
+  ALL_CHALLENGES,
+  ERA_CHALLENGES,
   freshRuntime,
   type ChallengeRuntime,
   type ChallengeTool,
@@ -26,12 +27,16 @@ import {
   workshopLeft,
 } from './game/telemetry'
 import {
+  availableDevelopmentPoints,
   clearProgress,
   emptyProgress,
   loadProgress,
   recordCompletion,
   saveProgress,
+  switchEra,
   touchIndex,
+  unlockDevelopmentNode,
+  type EraId,
   type Progress,
 } from './game/progress'
 import {
@@ -82,7 +87,9 @@ import DevelopmentPanel from './ui/DevelopmentPanel'
 const DT = 1 / 120
 /** Deja ver el resultado del reto antes de cubrirlo con el modal. */
 const SUCCESS_MODAL_DELAY = 800
-const TITLES = Object.fromEntries(CHALLENGES.map((challenge) => [challenge.id, challenge.title]))
+const TITLES = Object.fromEntries(
+  ALL_CHALLENGES.map((challenge) => [challenge.id, challenge.title]),
+)
 
 const DEV_ERA1 = import.meta.env.DEV && new URLSearchParams(window.location.search).has('era1')
 
@@ -100,6 +107,7 @@ function workshopTools(unlocked: number, era1 = false): ChallengeTool[] {
 const ZOOM_STEPS = [1, 1.5, 2, 3] as const
 
 interface Boot {
+  era: EraId
   index: number
   unlocked: number
   progress: Progress | null
@@ -115,11 +123,11 @@ interface Boot {
  */
 function loadBoot(): Boot {
   const progress = loadProgress()
-  let unlocked = Math.max(
-    0,
-    Math.min(CHALLENGES.length - 1, progress?.unlocked ?? 0),
-  )
-  let index = Math.max(0, Math.min(CHALLENGES.length - 1, progress?.lastIndex ?? 0))
+  let era: EraId =
+    progress?.era === 1 && progress.development.unlockedNodes.includes('transistor') ? 1 : 0
+  let list = ERA_CHALLENGES[era]
+  let unlocked = Math.max(0, Math.min(list.length - 1, progress?.unlocked ?? 0))
+  let index = Math.max(0, Math.min(list.length - 1, progress?.lastIndex ?? 0))
   let workshop = loadWorkshop() ?? createWorkshop()
   let mode: WorkshopMode = workshop.mode
 
@@ -129,7 +137,9 @@ function loadBoot(): Boot {
     if (raw) {
       const value = Number(raw)
       if (Number.isFinite(value)) {
-        index = Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(value) - 1))
+        era = 0
+        list = ERA_CHALLENGES[era]
+        index = Math.max(0, Math.min(list.length - 1, Math.floor(value) - 1))
         unlocked = Math.max(unlocked, index)
         mode = 'challenges'
       }
@@ -150,13 +160,11 @@ function loadBoot(): Boot {
 
   if (unlocked < 1) mode = 'challenges'
   index = Math.min(index, unlocked)
-  const challengeBoard =
-    mode === 'challenges' ? loadChallengeBoard(CHALLENGES[index].id) : null
-  const challengeCompleted = Boolean(
-    challengeBoard && progress?.best[CHALLENGES[index].id],
-  )
+  const challengeBoard = mode === 'challenges' ? loadChallengeBoard(list[index].id) : null
+  const challengeCompleted = Boolean(challengeBoard && progress?.best[list[index].id])
 
   return {
+    era,
     index,
     unlocked,
     progress,
@@ -188,10 +196,11 @@ export default function App({ device }: { device: DeviceClass }) {
     const e = new Engine()
     if (boot.mode === 'workshop') e.setBoard(sanitizeBoard(boot.workshop.board))
     else if (boot.challengeBoard) e.setBoard(boot.challengeBoard)
-    else e.load(CHALLENGES[boot.index].start ?? [])
+    else e.load(ERA_CHALLENGES[boot.era][boot.index].start ?? [])
     return e
   })
 
+  const [era, setEra] = useState<EraId>(boot.era)
   const [challengeIndex, setChallengeIndex] = useState(boot.index)
   const [unlocked, setUnlocked] = useState(boot.unlocked)
   const [mode, setMode] = useState<WorkshopMode>(boot.mode)
@@ -200,7 +209,7 @@ export default function App({ device }: { device: DeviceClass }) {
   const [successOpen, setSuccessOpen] = useState(false)
   const [batteryLimitOpen, setBatteryLimitOpen] = useState(false)
   const [runStats, setRunStats] = useState<{ seconds: number; burns: number } | null>(() => {
-    const best = boot.progress?.best[CHALLENGES[boot.index].id]
+    const best = boot.progress?.best[ERA_CHALLENGES[boot.era][boot.index].id]
     return boot.challengeCompleted && best
       ? { seconds: best.seconds, burns: best.burns }
       : null
@@ -241,6 +250,10 @@ export default function App({ device }: { device: DeviceClass }) {
   const [, force] = useReducer((n: number) => n + 1, 0)
 
   const progressStoreRef = useRef<Progress>(boot.progress ?? emptyProgress())
+  const challengesRef = useRef(ERA_CHALLENGES[boot.era])
+  challengesRef.current = ERA_CHALLENGES[era]
+  const eraRef = useRef<EraId>(boot.era)
+  eraRef.current = era
   const initialAttemptRef = useRef(false)
   const firstLampSeenRef = useRef(firstLampAlreadySeen())
   const modeRef = useRef<WorkshopMode>(boot.mode)
@@ -253,9 +266,12 @@ export default function App({ device }: { device: DeviceClass }) {
   const restoredCompletedRef = useRef(boot.challengeCompleted)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
-  const workshopUnlocked = unlocked >= 1
+  const workshopLevel = Math.max(unlocked, progressStoreRef.current.eras['0'].unlocked)
+  const workshopUnlocked = era === 1 || workshopLevel >= 1
   const activeTools: ChallengeTool[] =
-    mode === 'workshop' ? workshopTools(unlocked, DEV_ERA1) : CHALLENGES[challengeIndex].tools
+    mode === 'workshop'
+      ? workshopTools(workshopLevel, era === 1 || DEV_ERA1)
+      : challengesRef.current[challengeIndex].tools
 
   const noticeTimer = useRef<number | null>(null)
   const flash = useCallback((text: string) => {
@@ -339,8 +355,8 @@ export default function App({ device }: { device: DeviceClass }) {
   const okRef = useRef(false)
   const wonRef = useRef(boot.challengeCompleted)
   const indexRef = useRef(0)
-  const challengeRef = useRef(CHALLENGES[0])
-  challengeRef.current = CHALLENGES[challengeIndex]
+  const challengeRef = useRef(challengesRef.current[0])
+  challengeRef.current = challengesRef.current[challengeIndex]
   indexRef.current = challengeIndex
 
   const cellOf = (x: number, y: number): Cell | null => engine.board.cells[y * engine.board.w + x]
@@ -375,11 +391,11 @@ export default function App({ device }: { device: DeviceClass }) {
   const ensureAttemptForCurrent = useCallback(() => {
     if (modeRef.current !== 'challenges') return
     if (attemptRef.current.id) return
-    startAttemptFor(CHALLENGES[indexRef.current].id, indexRef.current)
+    startAttemptFor(challengesRef.current[indexRef.current].id, indexRef.current)
   }, [startAttemptFor])
 
   const saveCurrentChallengeBoard = useCallback(() => {
-    saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+    saveChallengeBoard(challengesRef.current[indexRef.current].id, engine.board)
     challengeDirtyRef.current = false
     lastChallengeSaveRef.current = performance.now()
   }, [engine])
@@ -392,7 +408,7 @@ export default function App({ device }: { device: DeviceClass }) {
     if (boot.mode !== 'challenges') return
     initialAttemptRef.current = true
     if (boot.challengeBoard) return
-    startAttemptFor(CHALLENGES[boot.index].id, boot.index)
+    startAttemptFor(challengesRef.current[boot.index].id, boot.index)
   }, [boot.challengeBoard, boot.index, boot.mode, introOpen, startAttemptFor])
 
   // Si la presentación se cierra tras un reinicio, el intento empieza entonces,
@@ -467,14 +483,14 @@ export default function App({ device }: { device: DeviceClass }) {
       next: number,
       options: { restart?: boolean; saveCurrent?: boolean; startAttempt?: boolean } = {},
     ) => {
-      const clamped = Math.max(0, Math.min(CHALLENGES.length - 1, next))
+      const clamped = Math.max(0, Math.min(challengesRef.current.length - 1, next))
       const restart = options.restart === true
       if (!restart && options.saveCurrent !== false && modeRef.current === 'challenges') {
-        saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+        saveChallengeBoard(challengesRef.current[indexRef.current].id, engine.board)
       }
       finishAttemptNow(clamped === indexRef.current ? 'restarted' : 'switched')
 
-      const target = CHALLENGES[clamped]
+      const target = challengesRef.current[clamped]
       const saved = restart ? null : loadChallengeBoard(target.id)
       if (restart) clearChallengeBoard(target.id)
       const best = progressStoreRef.current.best[target.id]
@@ -518,10 +534,100 @@ export default function App({ device }: { device: DeviceClass }) {
     [engine, finishAttemptNow, flash, isPhone, startAttemptFor],
   )
 
+  const unlockTransistor = useCallback(() => {
+    const current = progressStoreRef.current
+    if (current.development.unlockedNodes.includes('transistor')) return
+    if (availableDevelopmentPoints(current, workshopRef.current.patents) < 1) return
+    const next = unlockDevelopmentNode(current, 'transistor')
+    progressStoreRef.current = next
+    saveProgress(next)
+    flash('Nodo Transistor desbloqueado. La Era 1 ya está disponible.')
+    force()
+  }, [flash])
+
+  const enterEra = useCallback(
+    (target: EraId) => {
+      if (target === eraRef.current) return
+      if (target === 1 && !progressStoreRef.current.development.unlockedNodes.includes('transistor')) {
+        return
+      }
+
+      if (modeRef.current === 'challenges') {
+        saveChallengeBoard(challengesRef.current[indexRef.current].id, engine.board)
+      } else {
+        const nextWorkshop: WorkshopState = {
+          ...workshopRef.current,
+          board: sanitizeBoard(engine.board),
+          mode: 'challenges',
+        }
+        workshopRef.current = nextWorkshop
+        saveWorkshop(nextWorkshop)
+      }
+      finishAttemptNow('switched')
+
+      const nextWorkshop: WorkshopState = { ...workshopRef.current, mode: 'challenges' }
+      workshopRef.current = nextWorkshop
+      saveWorkshop(nextWorkshop)
+      modeRef.current = 'challenges'
+      setMode('challenges')
+
+      const nextProgress = switchEra(progressStoreRef.current, target)
+      progressStoreRef.current = nextProgress
+      saveProgress(nextProgress)
+
+      const list = ERA_CHALLENGES[target]
+      challengesRef.current = list
+      const idx = Math.max(0, Math.min(list.length - 1, nextProgress.lastIndex))
+      const targetChallenge = list[idx]
+      const saved = loadChallengeBoard(targetChallenge.id)
+      const best = nextProgress.best[targetChallenge.id]
+      const restoredCompleted = Boolean(saved && best)
+
+      eraRef.current = target
+      setEra(target)
+      indexRef.current = idx
+      setChallengeIndex(idx)
+      setUnlocked(nextProgress.unlocked)
+      setSelected(null)
+      setTool(idx === 0 ? 'battery' : 'select')
+      setRot(0)
+      setHover(null)
+      setNotice(null)
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+      runtimeRef.current = freshRuntime()
+      attemptRef.current = { id: '', start: performance.now(), burns: engine.burnCount }
+      progressRef.current = 0
+      okRef.current = false
+      wonRef.current = restoredCompleted
+      restoredCompletedRef.current = restoredCompleted
+      challengeDirtyRef.current = false
+      lastChallengeSaveRef.current = performance.now()
+      setSuccess(restoredCompleted)
+      setSuccessOpen(false)
+      setRunStats(
+        restoredCompleted && best
+          ? { seconds: best.seconds, burns: best.burns }
+          : null,
+      )
+      setLastReward(null)
+      setTreeOpen(false)
+      setMobileTab('challenge')
+      if (saved) engine.setBoard(saved)
+      else engine.load(targetChallenge.start ?? [])
+      if (saved) {
+        flash('Tablero de Era 1 restaurado. Pulsa Reiniciar para empezar de cero.')
+      } else {
+        startAttemptFor(targetChallenge.id, idx)
+      }
+      force()
+    },
+    [engine, finishAttemptNow, flash, startAttemptFor],
+  )
+
   const enterWorkshop = useCallback(() => {
     if (modeRef.current === 'workshop' || !workshopUnlocked) return
     if (modeRef.current === 'challenges') {
-      saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+      saveChallengeBoard(challengesRef.current[indexRef.current].id, engine.board)
       challengeDirtyRef.current = false
     }
     finishAttemptNow('left')
@@ -787,14 +893,14 @@ export default function App({ device }: { device: DeviceClass }) {
         const burns = engine.burnCount - attemptRef.current.burns
         if (!attemptRef.current.id) ensureAttemptForCurrent()
         finishAttemptNow('completed')
-        const current = CHALLENGES[indexRef.current]
+        const current = challengesRef.current[indexRef.current]
         const updated = recordCompletion(
           progressStoreRef.current,
           current.id,
           indexRef.current,
           seconds,
           burns,
-          CHALLENGES.length,
+          challengesRef.current.length,
         )
         progressStoreRef.current = updated
         saveProgress(updated)
@@ -939,7 +1045,9 @@ export default function App({ device }: { device: DeviceClass }) {
       } else if (HOTKEYS[key]) {
         const candidate = HOTKEYS[key]
         const allowedTools =
-          mode === 'workshop' ? workshopTools(unlocked, DEV_ERA1) : CHALLENGES[challengeIndex].tools
+          mode === 'workshop'
+            ? workshopTools(workshopLevel, era === 1 || DEV_ERA1)
+            : challengesRef.current[challengeIndex].tools
         const allowed =
           candidate === 'select' ||
           candidate === 'erase' ||
@@ -949,13 +1057,13 @@ export default function App({ device }: { device: DeviceClass }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [engine, selected, rotate, challengeIndex, mode, unlocked])
+  }, [engine, selected, rotate, challengeIndex, mode, unlocked, workshopLevel, era])
 
   // Al cerrar o recargar, damos por terminado el intento y guardamos el taller.
   useEffect(() => {
     const onHide = () => {
       if (modeRef.current === 'challenges') {
-        saveChallengeBoard(CHALLENGES[indexRef.current].id, engine.board)
+        saveChallengeBoard(challengesRef.current[indexRef.current].id, engine.board)
         finishAttemptNow('left')
         pageHidden(challengeRef.current.id)
       } else {
@@ -1008,7 +1116,7 @@ export default function App({ device }: { device: DeviceClass }) {
   const snap = engine.snapshot
   const liveRate = mode === 'workshop' ? productionRateFor(engine.board, snap, workshop) : 0
   const study = getStudy() ?? initialStudy
-  const summary = summarize(study, CHALLENGES.map((challenge) => challenge.id), Date.now())
+  const summary = summarize(study, ALL_CHALLENGES.map((challenge) => challenge.id), Date.now())
   const chispas = Math.floor(workshop.chispas)
   const rateLabel = liveRate.toFixed(1).replace('.', ',')
 
@@ -1157,7 +1265,7 @@ export default function App({ device }: { device: DeviceClass }) {
             <span>
               <b>{snap.nodes}</b> nodos
             </span>
-            {(mode === 'workshop' ? activeTools.includes('probe') : CHALLENGES[challengeIndex].probe) ? (
+            {(mode === 'workshop' ? activeTools.includes('probe') : challengesRef.current[challengeIndex].probe) ? (
               <span>
                 <b>
                   {snap.probeVoltage == null ? '—' : Math.abs(snap.probeVoltage).toFixed(2)}
@@ -1177,7 +1285,7 @@ export default function App({ device }: { device: DeviceClass }) {
 
   const mobileTitle =
     mobileTab === 'challenge'
-      ? CHALLENGES[challengeIndex].title
+      ? challengesRef.current[challengeIndex].title
       : mobileTab === 'workshop'
         ? 'Taller'
         : mobileTab === 'pieces'
@@ -1188,9 +1296,9 @@ export default function App({ device }: { device: DeviceClass }) {
 
   const challengePanel = (
     <ChallengePanel
-      challenge={CHALLENGES[challengeIndex]}
+      challenge={challengesRef.current[challengeIndex]}
       index={challengeIndex}
-      total={CHALLENGES.length}
+      total={challengesRef.current.length}
       progress={progressRef.current}
       success={success}
       stats={runStats}
@@ -1203,7 +1311,7 @@ export default function App({ device }: { device: DeviceClass }) {
       onNext={() => goTo(challengeIndex + 1)}
       onRestart={() => goTo(challengeIndex, { restart: true, saveCurrent: false })}
       onSelect={goTo}
-      onHint={() => hintOpened(attemptRef.current.id, CHALLENGES[challengeIndex].id)}
+      onHint={() => hintOpened(attemptRef.current.id, challengesRef.current[challengeIndex].id)}
       onData={() => setDataOpen(true)}
       collapsible={false}
       collapsed={false}
@@ -1270,6 +1378,9 @@ export default function App({ device }: { device: DeviceClass }) {
           setWorkshop(freshWorkshop)
           modeRef.current = 'challenges'
           setMode('challenges')
+          eraRef.current = 0
+          challengesRef.current = ERA_CHALLENGES[0]
+          setEra(0)
           setUnlocked(0)
           setDataOpen(false)
           setSuccessOpen(false)
@@ -1288,9 +1399,9 @@ export default function App({ device }: { device: DeviceClass }) {
 
       <SuccessModal
         open={successOpen}
-        challenge={CHALLENGES[challengeIndex]}
+        challenge={challengesRef.current[challengeIndex]}
         index={challengeIndex}
-        total={CHALLENGES.length}
+        total={challengesRef.current.length}
         stats={runStats}
         reward={lastReward}
         workshopUnlocked={workshopUnlocked}
@@ -1333,6 +1444,12 @@ export default function App({ device }: { device: DeviceClass }) {
             <DevelopmentPanel
               patents={workshop.patents}
               patentProgress={patentProgress(workshop)}
+              points={availableDevelopmentPoints(progressStoreRef.current, workshop.patents)}
+              unlockedNodes={progressStoreRef.current.development.unlockedNodes}
+              era={era}
+              onUnlockTransistor={unlockTransistor}
+              onEnterEra1={() => enterEra(1)}
+              onEnterEra0={() => enterEra(0)}
               onClose={() => setTreeOpen(false)}
             />
           </div>
@@ -1360,7 +1477,7 @@ export default function App({ device }: { device: DeviceClass }) {
           activeTab={mobileTab}
           expanded={dockExpanded}
           title={mobileTitle}
-          status={mobileTab === 'challenge' ? CHALLENGES[challengeIndex].tagline : status}
+          status={mobileTab === 'challenge' ? challengesRef.current[challengeIndex].tagline : status}
           tone={mobileTab === 'challenge' ? 'idle' : tone}
           titleIsChallenge={mobileTab === 'challenge'}
           chispas={chispas}
@@ -1450,7 +1567,7 @@ export default function App({ device }: { device: DeviceClass }) {
         <div className="brand">
           CORRIENTE<span className="brand-dot">_</span>
         </div>
-        <div className="era-chip">Era 0 · Electricidad</div>
+        <div className="era-chip">{era === 1 ? 'Era 1 · Transistor' : 'Era 0 · Electricidad'}</div>
         {workshopUnlocked && (
           <nav className="mode-nav" aria-label="Modo de juego">
             <button

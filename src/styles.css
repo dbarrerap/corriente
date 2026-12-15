@@ -2763,3 +2763,43 @@ kbd {
     padding: 14px;
   }
 }
+
+.tree-node {
+  flex-wrap: wrap;
+}
+
+.tree-node-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.tree-node-action {
+  width: 100%;
+  padding-left: 17px;
+}
+
+.tree-action {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--amber);
+  border-radius: 5px;
+  background: rgba(255, 181, 69, 0.08);
+  color: var(--amber);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.tree-action:hover {
+  background: rgba(255, 181, 69, 0.16);
+}
+
+.tree-node-active {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  color: var(--green);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
