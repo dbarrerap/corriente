@@ -30,6 +30,19 @@ function batteryLoop(): Board {
   return board
 }
 
+function parallelBoard(): Board {
+  const board = emptyBoard(W, H)
+  for (let x = 2; x <= 8; x++) {
+    board.cells[2 * W + x] = { kind: 'wire', rot: 0 }
+    board.cells[6 * W + x] = { kind: 'wire', rot: 0 }
+  }
+  for (let y = 2; y <= 6; y++) {
+    board.cells[y * W + 2] = { kind: 'wire', rot: 0 }
+  }
+  put(board, 2, 4, 'battery', { rot: 1 })
+  return board
+}
+
 interface Outcome {
   ok: boolean
   progress: number
@@ -101,7 +114,42 @@ describe('los retos son resolubles', () => {
     expect(outcome.ok).toBe(true)
   })
 
-  it('reto 5: dos niveles de luz con dos resistencias iguales', () => {
+  it('reto 5: dos lámparas en ramas paralelas suman corriente', () => {
+    const board = parallelBoard()
+    for (const x of [5, 7]) {
+      put(board, x, 3, 'resistor', { rot: 1, value: 20 })
+      put(board, x, 4, 'lamp', { rot: 1 })
+      put(board, x, 5, 'wire')
+    }
+    const engine = new Engine(board)
+    const outcome = run(engine, 2, 4, freshRuntime())
+    const current = Math.abs(engine.snapshot.batteryCurrent)
+    expect(outcome.ok).toBe(true)
+    expect(current).toBeGreaterThanOrEqual(0.5)
+    expect(current).toBeLessThanOrEqual(1)
+    expect(engine.board.cells[4 * W + 5]!.burned).toBeFalsy()
+    expect(engine.board.cells[4 * W + 7]!.burned).toBeFalsy()
+  })
+
+  it('reto 6: abrir el interruptor solo apaga su rama', () => {
+    const board = parallelBoard()
+    put(board, 5, 3, 'resistor', { rot: 1, value: 20 })
+    put(board, 5, 4, 'lamp', { rot: 1 })
+    put(board, 5, 5, 'switch', { rot: 1, closed: true })
+    put(board, 7, 3, 'resistor', { rot: 1, value: 20 })
+    put(board, 7, 4, 'lamp', { rot: 1 })
+    put(board, 7, 5, 'wire')
+    const engine = new Engine(board)
+    const st = freshRuntime()
+    run(engine, 1.5, 5, st)
+    engine.updateCell(5, 5, { closed: false })
+    const outcome = run(engine, 1.5, 5, st)
+    expect(outcome.ok).toBe(true)
+    expect(engine.snapshot.brightness[4 * W + 5]).toBeLessThan(0.12)
+    expect(engine.snapshot.brightness[4 * W + 7]).toBeGreaterThan(0.5)
+  })
+
+  it('reto 7: dos niveles de luz con dos resistencias iguales', () => {
     const board = batteryLoop()
     put(board, 4, 2, 'resistor', { value: 20 })
     put(board, 6, 2, 'switch', { closed: true })
@@ -112,11 +160,11 @@ describe('los retos son resolubles', () => {
 
     const engine = new Engine(board)
     const st = freshRuntime()
-    run(engine, 2, 4, st)
+    run(engine, 2, 6, st)
     const bright = engine.snapshot.brightness[6 * W + 5]
 
     engine.updateCell(6, 2, { closed: false })
-    const outcome = run(engine, 2.5, 4, st)
+    const outcome = run(engine, 2.5, 6, st)
     const dim = engine.snapshot.brightness[6 * W + 5]
 
     expect(bright).toBeGreaterThan(0.75)
@@ -125,34 +173,34 @@ describe('los retos son resolubles', () => {
     expect(outcome.ok).toBe(true)
   })
 
-  it('reto 6: 220 Ω / 100 Ω dan 2,8 V con poca corriente', () => {
+  it('reto 8: 220 Ω / 100 Ω dan 2,8 V con poca corriente', () => {
     const board = batteryLoop()
     put(board, 3, 2, 'resistor', { value: 220 })
     put(board, 7, 2, 'resistor', { value: 100 })
     board.probe = 2 * W + 5
     const engine = new Engine(board)
-    const outcome = run(engine, 1.5, 5, freshRuntime())
+    const outcome = run(engine, 1.5, 7, freshRuntime())
     expect(outcome.ok).toBe(true)
     expect(Math.abs(engine.snapshot.batteryCurrent)).toBeLessThanOrEqual(0.05)
   })
 
-  it('reto 6: 470 Ω / 220 Ω también valen', () => {
+  it('reto 8: 470 Ω / 220 Ω también valen', () => {
     const board = batteryLoop()
     put(board, 3, 2, 'resistor', { value: 470 })
     put(board, 7, 2, 'resistor', { value: 220 })
     board.probe = 2 * W + 5
     const engine = new Engine(board)
-    const outcome = run(engine, 1.5, 5, freshRuntime())
+    const outcome = run(engine, 1.5, 7, freshRuntime())
     expect(outcome.ok).toBe(true)
   })
 
-  it('reto 6: 20 Ω / 10 Ω dan la tensión pero consumen demasiado', () => {
+  it('reto 8: 20 Ω / 10 Ω dan la tensión pero consumen demasiado', () => {
     const board = batteryLoop()
     put(board, 3, 2, 'resistor', { value: 20 })
     put(board, 7, 2, 'resistor', { value: 10 })
     board.probe = 2 * W + 5
     const engine = new Engine(board)
-    const outcome = run(engine, 1.5, 5, freshRuntime())
+    const outcome = run(engine, 1.5, 7, freshRuntime())
     expect(outcome.ok).toBe(false)
     const v = engine.snapshot.probeVoltage!
     expect(v).toBeGreaterThan(2.7)
@@ -160,12 +208,12 @@ describe('los retos son resolubles', () => {
     expect(Math.abs(engine.snapshot.batteryCurrent)).toBeGreaterThan(0.05)
   })
 
-  it('reto 6: sin sonda no se completa', () => {
+  it('reto 8: sin sonda no se completa', () => {
     const board = batteryLoop()
     put(board, 3, 2, 'resistor', { value: 220 })
     put(board, 7, 2, 'resistor', { value: 100 })
     const engine = new Engine(board)
-    const outcome = run(engine, 1.5, 5, freshRuntime())
+    const outcome = run(engine, 1.5, 7, freshRuntime())
     expect(outcome.ok).toBe(false)
   })
 })

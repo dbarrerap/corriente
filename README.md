@@ -38,7 +38,7 @@ Abre `http://localhost:5173`. La primera vez verás una presentación con el obj
 después puedes reabrirla con el botón **?** de la barra superior.
 
 ```bash
-npm test      # 75 tests del solver, el motor, los retos, el estudio, el taller, el transistor y los dispositivos
+npm test      # 77 tests del solver, el motor, los retos, el estudio, el taller, el transistor y los dispositivos
 npm run build # typecheck + build de producción
 npm run e2e   # verificación en Chromium (requiere `npm run dev` en otra terminal)
 npm run smoke # verifica el build de producción (requiere `npm run preview`)
@@ -65,7 +65,7 @@ arrastrarlo para desplazarse. En horizontal el tablero gana espacio y el aviso d
 desaparece.
 
 La sonda muestra la tensión del nodo y, cuando el reto tiene límite de consumo, también la
-corriente que entrega la pila. En el reto 6 esto hace visible por qué un divisor de 20/10 Ω
+corriente que entrega la pila. En el reto 8 esto hace visible por qué un divisor de 20/10 Ω
 da la tensión correcta pero consume demasiado.
 
 La colocación es directa: **el primer toque coloca y el segundo, sobre la misma pieza, la
@@ -95,7 +95,7 @@ inspector; en móvil añade las pestañas Piezas, Ruta y Más. No está atado a 
 se puede repetir en cualquier momento desde **? → Repetir tour**. También se puede saltar y
 queda marcado como visto en `corriente.tour.v1`; borrar los datos lo reinicia.
 
-En desarrollo, `?reto=6` abre ese reto directamente para probarlo sin desbloquear la
+En desarrollo, `?reto=8` abre ese reto directamente para probarlo sin desbloquear la
 secuencia. `?taller=1&chispas=300` abre el taller con 300 chispas para probar compras y
 patente. Ambos atajos se ignoran en el build de producción.
 
@@ -169,14 +169,16 @@ El JSON exportado contiene `context` (idioma, zona horaria, viewport y user agen
 (cronología, incluidos `workshop_enter`, `production_start`, `upgrade_buy` y `prestige`),
 `attempts` (una entrada por visita a un reto) y `survey`.
 
-## Los seis retos
+## Los ocho retos de la Era 0
 
-1. **Primer contacto** — cerrar el circuito. La lámpara brilla… y se funde: eso abre el reto 2.
+1. **Primer contacto** — cerrar el circuito. La lámpara se enciende… y se funde: eso abre el reto 2.
 2. **No la quemes** — bajar 9 V a 3 V con una resistencia en serie (ley de Ohm y potencia).
 3. **Dos bocas** — dos lámparas en serie con un presupuesto de corriente de 0,5 A.
 4. **Control remoto** — un interruptor que enciende y apaga sin fundir la lámpara.
-5. **Día y noche** — dos niveles de brillo con un interruptor que desvía una resistencia.
-6. **El divisor** — dos resistencias en serie reparten los 9 V. La sonda debe leer un tercio
+5. **Dos ramas** — dos lámparas en paralelo: la tensión es la misma y las corrientes se suman.
+6. **Ramas independientes** — un interruptor en una sola rama; la otra sigue encendida.
+7. **Día y noche** — dos niveles de brillo con un interruptor que desvía una resistencia.
+8. **El divisor** — dos resistencias en serie reparten los 9 V. La sonda debe leer un tercio
    de la tensión sin que la pila entregue más de 50 mA: la primera «señal» del juego.
 
 ## Arquitectura

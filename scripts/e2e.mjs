@@ -308,20 +308,20 @@ if ((await page.locator('.challenge').count()) !== 1) {
   throw new Error('No se pudo volver a los retos desde el taller')
 }
 
-// Reto 5: la pista debe explicar el concepto con esquema, no solo la solución.
-await page.goto(`${URL}?reto=5`, { waitUntil: 'networkidle' })
+// Reto 7: la pista debe explicar el concepto con esquema, no solo la solución.
+await page.goto(`${URL}?reto=7`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(300)
 await page.locator('.hint summary').click()
 const hint = (await page.locator('.hint').innerText()).toLowerCase()
-if (!hint.includes('dos caminos')) throw new Error('La pista del reto 5 no explica el concepto')
+if (!hint.includes('dos caminos')) throw new Error('La pista del reto 7 no explica el concepto')
 const diagram = await page.locator('.hint-diagram').innerText()
 if (!diagram.includes('interruptor') || !diagram.includes('pila')) {
-  throw new Error('El esquema de la pista del reto 5 no se renderiza')
+  throw new Error('El esquema de la pista del reto 7 no se renderiza')
 }
-await page.screenshot({ path: `${OUT}/04-pista-reto-5.png` })
+await page.screenshot({ path: `${OUT}/04-pista-reto-7.png` })
 
-// Reto 6: divisor 220/100 con la sonda en el punto medio.
-await page.goto(`${URL}?reto=6`, { waitUntil: 'networkidle' })
+// Reto 8: divisor 220/100 con la sonda en el punto medio.
+await page.goto(`${URL}?reto=8`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(300)
 
 await place('Pila', 4, 4)
@@ -357,7 +357,7 @@ if (!(volts > 2.7 && volts < 3.3)) {
 }
 
 const sixthPanel = await page.locator('.challenge').innerText()
-if (!sixthPanel.match(/reto completado/i)) throw new Error('El reto 6 no se completó')
+if (!sixthPanel.match(/reto completado/i)) throw new Error('El reto 8 no se completó')
 await page.screenshot({ path: `${OUT}/05-divisor.png` })
 
 // Panel de datos: se abre desde el modal de cierre de la era 0.
@@ -368,7 +368,7 @@ const dataText = (await page.locator('.data-panel').innerText()).toLowerCase()
 if (!dataText.includes('primer') || !dataText.includes('aha')) {
   throw new Error('El panel no muestra el tiempo del primer «aha»')
 }
-if (!dataText.includes('el divisor')) throw new Error('La tabla no incluye el reto 6')
+if (!dataText.includes('el divisor')) throw new Error('La tabla no incluye El divisor')
 if (!dataText.includes('taller') || !dataText.includes('patente')) {
   throw new Error('El panel no muestra las métricas del bucle')
 }
@@ -376,7 +376,7 @@ const retosMetric = await page
   .locator('.data-metric')
   .filter({ hasText: /retos/i })
   .innerText()
-if (!/3\s*\/\s*7/i.test(retosMetric)) {
+if (!/3\s*\/\s*9/i.test(retosMetric)) {
   throw new Error(`El panel no cuenta los retos completados: ${retosMetric}`)
 }
 

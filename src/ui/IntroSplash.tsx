@@ -58,7 +58,7 @@ export default function IntroSplash({ open, firstTime, onStart, onTour }: Props)
         <div className="intro-goal">
           <span className="intro-label">Tu objetivo en la era 0</span>
           <p>
-            Completa los seis retos, entiende qué hace cada circuito y haz crecer el taller.
+            Completa los ocho retos, entiende qué hace cada circuito y haz crecer el taller.
             El último reto abre el camino al transistor.
           </p>
         </div>

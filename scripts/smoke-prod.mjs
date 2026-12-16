@@ -34,7 +34,7 @@ const title = await page.locator('.challenge h2').innerText()
 if (title.trim() !== 'Primer contacto') throw new Error(`Título inesperado: ${title}`)
 
 // El atajo de QA no debe existir en producción.
-await page.goto(`${URL}?reto=6`, { waitUntil: 'networkidle' })
+await page.goto(`${URL}?reto=8`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(300)
 const deepTitle = await page.locator('.challenge h2').innerText()
 if (deepTitle.trim() !== 'Primer contacto') {
